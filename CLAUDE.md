@@ -22,8 +22,17 @@ npm run vsix          # package
 
 ## Layout
 
-- `src/extension.ts` — activation; registers the providers.
-- `src/support/` — editor-independent resolvers (SPEC §4). Keep `vscode` imports out of here so they stay unit-testable.
+- `src/extension.ts` — activation, file watching, invalidation.
+- `src/support/` — editor-independent resolvers (SPEC §4): `php.ts` (php-parser helpers, `config()`), `lang.ts`,
+  `classes.ts` (class index over `app/`), `models.ts`, `migrations.ts`, `fieldPath.ts`, `yaml.ts`.
+- `src/features/` — editor-independent host strings (SPEC §5–6): `hosts.ts` turns a file's text into references and
+  problems; `lookup.ts` finds the reference or completion at an offset (a marker is inserted at the cursor, like
+  IntelliJ's dummy identifier).
+- `src/vscode/` — the thin VS Code adapters: definition, completion, diagnostics.
+- Keep `vscode` imports out of `support/` and `features/` so they stay unit-testable.
+- Everything derived from files is memoised per `Project` and dropped by `invalidate()` (any PHP, JSON or
+  ModelSchema change); parsed PHP ASTs are kept per file text across invalidations. The project may sit on a
+  network share, so never read files in a per-reference path without caching.
 - `src/test/unit/` — mocha tests over the resolvers against `test-fixtures/`.
 - `src/test/integration/` — tests that need the VS Code API (providers, diagnostics).
 - `test-fixtures/laravel/` — a minimal project tree (`artisan` marks its root).

@@ -1,0 +1,9 @@
+fields:
+  attrs:
+    fields:
+      color:
+        label: Colour
+  roles:
+    rel:
+      name: roles
+      title_field: name
