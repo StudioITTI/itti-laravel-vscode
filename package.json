@@ -1,0 +1,49 @@
+{
+	"name": "itti-laravel-vscode",
+	"displayName": "ITTI Laravel Template Support",
+	"description": "Navigation, completion and checks for projects built on the StudioITTI Laravel template.",
+	"version": "0.0.1",
+	"publisher": "studioitti",
+	"private": true,
+	"license": "UNLICENSED",
+	"engines": {
+		"vscode": "^1.144.0"
+	},
+	"categories": [
+		"Programming Languages",
+		"Linters"
+	],
+	"activationEvents": [
+		"workspaceContains:artisan",
+		"workspaceContains:*/artisan"
+	],
+	"main": "./dist/extension.js",
+	"contributes": {},
+	"scripts": {
+		"vscode:prepublish": "npm run package",
+		"compile": "npm run check-types && node esbuild.mjs",
+		"watch": "node esbuild.mjs --watch",
+		"package": "npm run check-types && node esbuild.mjs --production",
+		"check-types": "tsc --noEmit",
+		"compile-tests": "tsc -p . --outDir out",
+		"test:unit": "npm run compile-tests && mocha \"out/test/unit/**/*.test.js\"",
+		"test": "npm run compile-tests && npm run compile && vscode-test",
+		"vsix": "vsce package --no-dependencies --allow-missing-repository --skip-license"
+	},
+	"dependencies": {
+		"@vue/compiler-sfc": "3.5.44",
+		"php-parser": "3.7.0",
+		"yaml": "2.9.1"
+	},
+	"devDependencies": {
+		"@types/mocha": "10.0.10",
+		"@types/node": "22.20.5",
+		"@types/vscode": "1.144.0",
+		"@vscode/test-cli": "0.0.15",
+		"@vscode/test-electron": "3.1.0",
+		"@vscode/vsce": "4.1.0",
+		"esbuild": "0.28.2",
+		"mocha": "12.0.3",
+		"typescript": "6.0.3"
+	}
+}
