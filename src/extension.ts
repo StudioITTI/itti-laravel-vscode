@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { findRoot } from "./support/project";
 import { IconPreviews, iconPreview, Lenses } from "./vscode/extras";
 import { Completions, Definitions, Diagnostics, Projects, SELECTOR } from "./vscode/providers";
+import { References, renameMethodCommand, Renames, TranslationFixes } from "./vscode/refactor";
 
 export function activate(context: vscode.ExtensionContext) {
 	const log = vscode.window.createOutputChannel("ITTI Laravel", { log: true });
@@ -50,6 +51,10 @@ export function activate(context: vscode.ExtensionContext) {
 		vscode.languages.registerDefinitionProvider(SELECTOR, new Definitions(projects)),
 		vscode.languages.registerCompletionItemProvider(SELECTOR, new Completions(projects, (d, icon) => iconPreview(projects, d, icon)), ".", ":", "-"),
 		vscode.languages.registerCodeLensProvider(SELECTOR, lenses),
+		vscode.languages.registerReferenceProvider(SELECTOR, new References(projects)),
+		vscode.languages.registerRenameProvider(SELECTOR, new Renames(projects)),
+		vscode.languages.registerCodeActionsProvider(SELECTOR, new TranslationFixes(projects), { providedCodeActionKinds: TranslationFixes.kinds }),
+		vscode.commands.registerCommand("itti.renameMethod", () => renameMethodCommand(projects)),
 		vscode.workspace.onDidOpenTextDocument(d => diagnostics.schedule(d, 0)),
 		vscode.workspace.onDidChangeTextDocument(e => {
 			if (e.document.uri.scheme !== "file") return;

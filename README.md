@@ -18,3 +18,9 @@ Press F5 in VS Code to start an Extension Development Host on the fixture projec
 "Run Extension (laravel-main)" to open the real one.
 
 Install a build with *Extensions → ⋯ → Install from VSIX…*.
+
+## Renaming PHP methods
+
+F2 on a relation or accessor method is the PHP extension's rename, which does not know about the schema YAML. Use
+*ITTI: Rename Method and Schema References* (editor context menu) instead: it runs the PHP extension's rename and also
+rewrites the `rel:` paths and accessor-derived field names.

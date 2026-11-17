@@ -30,8 +30,11 @@ npm run vsix          # package
 - `src/features/` — editor-independent host strings (SPEC §5–7): `hosts.ts` turns a file's text into references and
   problems; `markers.ts` the navigation markers; `lookup.ts` finds the reference or completion at an offset (a marker
   is inserted at the cursor, like IntelliJ's dummy identifier — anything matching a value's shape must allow for it).
+  `usages.ts` finds declarations (SPEC §8.1), their usages by word search, and rename edits; `translations.ts` the
+  add-translation edits (§10). Edits are plain `{file, start, end, text}`.
 - `src/vscode/` — the thin VS Code adapters: definition, completion, diagnostics (`providers.ts`), code lenses and
-  gutter icons (`extras.ts`).
+  gutter icons (`extras.ts`), references, rename, the quick fix and the `itti.renameMethod` command (`refactor.ts`).
+  PHP method renames belong to the PHP extension; the command merges its edit with ours (SPEC §11).
 - Keep `vscode` imports out of `support/` and `features/` so they stay unit-testable.
 - Everything derived from files is memoised per `Project` and dropped by `invalidate()` (any PHP, JSON or
   ModelSchema change); parsed PHP ASTs are kept per file text across invalidations. The project may sit on a

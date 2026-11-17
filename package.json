@@ -18,7 +18,24 @@
 		"workspaceContains:*/artisan"
 	],
 	"main": "./dist/extension.js",
-	"contributes": {},
+	"contributes": {
+		"commands": [
+			{
+				"command": "itti.renameMethod",
+				"title": "Rename Method and Schema References",
+				"category": "ITTI"
+			}
+		],
+		"menus": {
+			"editor/context": [
+				{
+					"command": "itti.renameMethod",
+					"when": "editorLangId == php",
+					"group": "1_modification"
+				}
+			]
+		}
+	},
 	"scripts": {
 		"vscode:prepublish": "npm run package",
 		"compile": "npm run check-types && node esbuild.mjs",

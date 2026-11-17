@@ -1,0 +1,6 @@
+list:
+  titleKey: admin.common.created_by
+  columns:
+    - rel:creator.name
+    - full_name
+    - attrs.color

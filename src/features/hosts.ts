@@ -32,6 +32,8 @@ export interface Problem {
 	end: number;
 	message: string;
 	severity: "warning" | "weak";
+	/** SPEC §10: add the key to these locales */
+	addTranslation?: { segments: string[]; locales: string[] };
 }
 
 /** A string that carries references (SPEC §2, "Host string"). */
@@ -413,12 +415,12 @@ export function langHost(project: Project, start: number, key: string): Host {
 		refs,
 		problems: () => {
 			if (segments.length < 2 || segments.some(s => !s)) return [];
-			const range = { start, end: start + trimmed.length };
 			const found = new Set(resolveLang(project, segments).map(n => n.locale));
+			const missing = locales(project).filter(l => !found.has(l));
+			const range = { start, end: start + trimmed.length, addTranslation: { segments, locales: missing } };
 			if (found.size === 0) {
 				return inJson(project, trimmed) ? [] : [{ ...range, severity: "warning", message: `Unknown translation key '${trimmed}'` }];
 			}
-			const missing = locales(project).filter(l => !found.has(l));
 			return missing.length
 				? [{ ...range, severity: "weak", message: `Translation '${trimmed}' missing in: ${missing.join(", ")}` }]
 				: [];

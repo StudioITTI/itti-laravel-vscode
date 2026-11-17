@@ -73,6 +73,7 @@ describe("schema layout values", () => {
 			"routes/admin.php: 'users'",
 			"app/Domains/Users/UsersCtrl.php: UsersCtrl",
 			"app/Domains/Users/ModelSchema.yaml",
+			"app/Domains/Users/ListSchema.yaml",
 			"app/Domains/Users/EditSchema.yaml",
 		]);
 		assert.deepStrictEqual(problems(EDIT, "edit:\n  formLayout:\n    - list: nope\n"), ["Unknown resource 'nope' (no itti_resource_route)"]);
@@ -223,6 +224,7 @@ describe("navigation markers", () => {
 		assert.deepStrictEqual(markers[0].targets.map(t => show(p, t)), [
 			"app/Domains/Users/User.php: User",
 			"app/Domains/Users/ModelSchema.yaml",
+			"app/Domains/Users/ListSchema.yaml",
 			"app/Domains/Users/EditSchema.yaml",
 			"resources/js/Pages/Admin/Users/Edit.vue",
 			"routes/admin.php: 'users'",
@@ -232,7 +234,7 @@ describe("navigation markers", () => {
 	it("a schema file's first key lists the domain", () => {
 		const p = project();
 		const file = path.join(p.root, EDIT);
-		assert.deepStrictEqual(markersIn(p, file, p.files.read(file)!).map(m => [m.title, m.targets.length]), [["Domain of User", 5]]);
+		assert.deepStrictEqual(markersIn(p, file, p.files.read(file)!).map(m => [m.title, m.targets.length]), [["Domain of User", 6]]);
 	});
 
 	it("a slot in an imported component lists the schema values that use it", () => {
