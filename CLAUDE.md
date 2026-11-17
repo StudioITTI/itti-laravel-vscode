@@ -2,12 +2,12 @@
 
 VS Code extension for projects built on the StudioITTI Laravel template (`laravel-main` and its project
 branches, e.g. `laravel-tenants`). It reimplements the PhpStorm plugin in
-`../intellij-idea-plugin`.
+`../itti-laravel-intellij`.
 
 ## The spec is the contract
 
 `docs/SPEC.md` is normative: which strings are references, what they resolve to, the exact diagnostic messages and
-severities. It is a copy of `intellij-idea-plugin/docs/SPEC.md`; a behaviour change is made in the spec of both repos.
+severities. It is a copy of `itti-laravel-intellij/docs/SPEC.md`; a behaviour change is made in the spec of both repos.
 When unsure what the PhpStorm plugin does, read its Kotlin source, which the spec was checked against. Its §14
 acceptance examples are the minimum test list.
 

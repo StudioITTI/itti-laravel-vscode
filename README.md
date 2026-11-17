@@ -2,7 +2,7 @@
 
 Navigation, completion and checks for projects built on the StudioITTI Laravel template: translation keys, schema
 field and `rel:` paths, slots, config registries, permissions, mail templates. The VS Code counterpart of the PhpStorm
-plugin in `../intellij-idea-plugin`; what it must do is specified in `docs/SPEC.md`.
+plugin in `../itti-laravel-intellij`; what it must do is specified in `docs/SPEC.md`.
 
 ## Features
 
