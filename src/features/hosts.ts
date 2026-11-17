@@ -44,7 +44,7 @@ const NONE: Host = { refs: [], problems: () => [] };
 const LANG_KEY = /^[a-z]+Key$/;
 const SCHEMA_FILES = new Set(["ModelSchema.yaml", "ListSchema.yaml", "EditSchema.yaml"]);
 const TRANSLATE_CALL = /(?<![\w$])(\$?t|\$?tc|\$?te|trans|trans_choice|__)\s*\(\s*(['"])([^'"\n]*)\2/g;
-const QUOTED_ICON = /(['"])(mdi-[a-z0-9-]*)\1/g;
+const QUOTED_ICON = /(['"])(mdi-[a-zA-Z0-9-]*)\1/g;
 const FILTER_PATH = /^list\.filters\.[^.]+\.\[\](\.field)?$/;
 const REL_SETTING = /^fields\.[^.]+\.rel\.(title_field|value_field|(attributes|search-attributes|sort-attributes)\.\[\])$/;
 const PARTIALS: Record<string, string> = { "cms-blocks.php": "public.blocks.", "cms-popups.php": "public.popups." };
@@ -365,7 +365,7 @@ function jsHosts(project: Project, text: string): Host[] {
 	for (const m of text.matchAll(TRANSLATE_CALL)) {
 		out.push(langHost(project, m.index! + m[0].length - m[3].length - 1, m[3]));
 	}
-	for (const m of text.matchAll(QUOTED_ICON)) out.push(iconHost(project, m.index! + 1, m[2]));
+	for (const m of text.matchAll(QUOTED_ICON)) if (isIconName(m[2])) out.push(iconHost(project, m.index! + 1, m[2]));
 	return out;
 }
 

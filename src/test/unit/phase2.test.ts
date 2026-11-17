@@ -6,7 +6,9 @@ import { completionAt, refAt } from "../../features/lookup";
 import { markersIn } from "../../features/markers";
 import { iconIndex, iconSvg } from "../../support/icons";
 import { DiskFiles, Project, Target } from "../../support/project";
+import { columns } from "../../support/migrations";
 import { findRoute, routeIndex } from "../../support/routes";
+import { slotsIn } from "../../support/vue";
 
 const FIXTURES = path.resolve(__dirname, "../../../test-fixtures");
 const CARET = "‸";
@@ -190,6 +192,25 @@ describe("icons", () => {
 		if (!index || !fs.existsSync(index.fontFile)) this.skip();
 		// MDI's own home path, M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z, to within the font's 512-unit grid
 		assert.match(iconSvg(index!, "mdi-home", "#000")!, /^<svg [^>]+viewBox="0 0 24 24"><path fill="#000" d="M5\.02 20\.02L9\.98 20\.02L9\.98 14\.02/);
+	});
+});
+
+describe("spec 1.1", () => {
+	it("slots under a wrapper element count; slots inside a slot's content do not", () => {
+		const page = "<template>\n  <div>\n    <super-edit-form>\n      <template #wrapped><menu-x><template #inner>x</template></menu-x></template>\n" +
+			"    </super-edit-form>\n  </div>\n</template>";
+		assert.deepStrictEqual(slotsIn("Edit.vue", page).map(s => s.name), ["wrapped"]);
+	});
+
+	it("table renames move the columns, and down() is ignored", () => {
+		const p = project();
+		assert.deepStrictEqual([...columns(p, "partners").keys()], ["name", "created_at", "updated_at"]);
+		assert.ok(!columns(p, "vendors").size && !columns(p, "business_partners").size);
+	});
+
+	it("a bare mdi- is not an icon, but still completes", () => {
+		assert.deepStrictEqual(problems("resources/js/icons.js", "const a = 'mdi-' + name; const b = 'mdi-nope'"), ["Unknown icon 'mdi-nope'"]);
+		assert.deepStrictEqual(completions("resources/js/icons.js", `const a = 'mdi-${CARET}'`), ["mdi-account", "mdi-home"]);
 	});
 });
 

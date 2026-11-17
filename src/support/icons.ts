@@ -13,9 +13,10 @@ export interface IconIndex {
 	fontFile: string;
 }
 
-/** `mdi-…`, also mid-completion, with the completion marker still in the value. */
+/** `mdi-…` with a name after it; mid-completion (the marker still in the value) `mdi-` alone too (SPEC §6.9). */
 export function isIconName(text: string): boolean {
-	return /^mdi-[a-z0-9-]*$/.test(text.replace(COMPLETION_MARKER, ""));
+	const typed = text.replace(COMPLETION_MARKER, "");
+	return (typed === text ? /^mdi-[a-z0-9-]+$/ : /^mdi-[a-z0-9-]*$/).test(typed);
 }
 
 export function iconIndex(project: Project): IconIndex | undefined {

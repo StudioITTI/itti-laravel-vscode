@@ -39,21 +39,31 @@ export function slotsIn(file: string, text: string): Slot[] {
 	}
 	const template = root.children.find((c): c is ElementNode => c.type === NodeTypes.ELEMENT && c.tag === "template");
 	const out: Slot[] = [];
-	for (const component of template?.children ?? []) {
-		if (component.type !== NodeTypes.ELEMENT) continue;
-		for (const child of component.children) {
-			if (child.type !== NodeTypes.ELEMENT || child.tag !== "template") continue;
-			for (const prop of child.props) {
-				if (prop.type !== NodeTypes.DIRECTIVE || prop.name !== "slot") continue;
-				const arg = prop.arg;
-				if (arg?.type !== NodeTypes.SIMPLE_EXPRESSION || !arg.isStatic) continue;
-				const start = prop.loc.start.offset;
-				const nameLength = prop.loc.source.startsWith("#") ? 1 + arg.content.length : "v-slot:".length + arg.content.length;
+	// at any depth (a page may wrap its form in a <div>), but not inside another slot's content: that one fills an
+	// inner widget's slot, like a menu's #activator
+	const visit = (element: ElementNode) => {
+		for (const child of element.children) {
+			if (child.type !== NodeTypes.ELEMENT) continue;
+			const slot = child.tag === "template" ? slotDirective(child) : undefined;
+			if (!slot) {
+				visit(child);
+				continue;
+			}
+			const arg = slot.arg;
+			if (arg?.type === NodeTypes.SIMPLE_EXPRESSION && arg.isStatic) {
+				const start = slot.loc.start.offset;
+				const nameLength = slot.loc.source.startsWith("#") ? 1 + arg.content.length : "v-slot:".length + arg.content.length;
 				out.push({ name: arg.content, file, target: { file, start, end: start + nameLength } });
 			}
 		}
-	}
+	};
+	if (template) visit(template);
 	return out;
+}
+
+function slotDirective(element: ElementNode) {
+	for (const prop of element.props) if (prop.type === NodeTypes.DIRECTIVE && prop.name === "slot") return prop;
+	return undefined;
 }
 
 /** The files themselves and every `.vue` file they import, transitively. */

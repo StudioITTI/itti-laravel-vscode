@@ -1,4 +1,4 @@
-import { nodeTarget, PhpNode, phpFile, stringValue, walk } from "./php";
+import { callName, nodeTarget, PhpNode, phpFile, stringValue, walk } from "./php";
 import { Project, Target } from "./project";
 
 const NAMED_COLUMN = new Set([
@@ -23,11 +23,25 @@ function tables(project: Project): Tables {
 		for (const file of files) {
 			const php = phpFile(project, file);
 			if (!php) continue;
+			// source order, so a rename moves the columns declared before it
 			walk(php.ast, n => {
-				if (n.kind !== "call" || n.what?.kind !== "staticlookup") return;
-				const cls: string = n.what.what?.name ?? "";
-				const method = n.what.offset?.name;
-				if (cls.split("\\").pop() !== "Schema" || (method !== "create" && method !== "table")) return;
+				// down() undoes up(): a rename back would undo it here too
+				if (n.kind === "method" && n.name?.name === "down") return false;
+				if (n.kind !== "call") return;
+				const method = callName(n);
+				const isSchema = n.what?.kind === "staticlookup" && String(n.what.what?.name ?? "").split("\\").pop() === "Schema";
+				if ((isSchema && method === "rename") || method === "renameTable") {
+					const from = stringValue(n.arguments?.[0]);
+					const to = stringValue(n.arguments?.[1]);
+					const moved = from !== undefined && to !== undefined ? out.get(from) : undefined;
+					if (!moved) return;
+					out.delete(from!);
+					const into = out.get(to!) ?? new Map<string, Target[]>();
+					for (const [name, targets] of moved) into.set(name, [...into.get(name) ?? [], ...targets]);
+					out.set(to!, into);
+					return;
+				}
+				if (!isSchema || (method !== "create" && method !== "table")) return;
 				const table = stringValue(n.arguments?.[0]);
 				const fn = n.arguments?.[1];
 				const blueprint = fn?.arguments?.[0]?.name?.name ?? fn?.arguments?.[0]?.name;
@@ -40,6 +54,7 @@ function tables(project: Project): Tables {
 						columns.set(name, [...columns.get(name) ?? [], nodeTarget(file, node)]);
 					}
 				});
+				return true;
 			});
 		}
 		return out;
