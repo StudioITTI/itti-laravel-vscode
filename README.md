@@ -4,6 +4,43 @@ Navigation, completion and checks for projects built on the StudioITTI Laravel t
 field and `rel:` paths, slots, config registries, permissions, mail templates. The VS Code counterpart of the PhpStorm
 plugin in `../intellij-idea-plugin`; what it must do is specified in `docs/SPEC.md`.
 
+## Features
+
+**Translation keys** (YAML `*Key`, PHP `'…Key' =>`, `t()` / `$t()` / `__()` in JS/Vue)
+- Ctrl+click any segment → that key in every locale
+- Completion level by level
+- Warnings: unknown key, missing in a locale
+- Quick fix: add the key to the missing locales
+
+**Schema YAML** (Model/List/EditSchema)
+- Field names and `rel:` paths: Ctrl+click each segment to the relation, column, schema field or accessor; completion;
+  unknown-field warnings
+- `slot:` / `cells:` → the `<template #x>` in the page or a component it imports
+- `list:` → route line, controller, schemas
+- `tabTitle` → repeater item field
+- `repeater:` without `array-item` → warning
+
+**Config and PHP**
+- `navigation.php` `route` / `active` → route declaration (prefixed and loop-built names included)
+- Views, block partials, `view()` returns → Blade file
+- `html-preset` → `rich-text.php`
+- Block / popup `formLayout` → the entry's `fields`
+- Mail template codes and placeholders → `mail-templates.php`, with checks
+- `#[Restricted]` → permission map and translations, with checks (per-scope maps too)
+
+**Icons**
+- `mdi-…` anywhere: glyph in the gutter, completion with pictures, unknown-icon warning
+
+**Navigation**
+- Code lens "Domain of X" on models, controllers and schema files: model, schemas, controller, pages, route
+- Code lens on Vue slot templates: the schema values that use the slot
+
+**Find references and rename**
+- Shift+F12 from methods, lang keys, columns, placeholders, permissions, schema keys, slots → all string usages
+- F2 on lang keys (all locales), columns, placeholders, ModelSchema fields → renames every usage
+- *ITTI: Rename Method and Schema References* (right-click in PHP) → PHP rename plus the YAML `rel:` paths and
+  accessor names (see below)
+
 ## Develop
 
 ```shell
