@@ -66,7 +66,7 @@ describe("translation keys", () => {
 
 	it("complete groups, then branches", () => {
 		assert.ok(completions(LIST, `list:\n  titleKey: ${CARET}\n`).includes("admin"));
-		assert.deepStrictEqual(completions(LIST, `list:\n  titleKey: admin.${CARET}\n`), ["common"]);
+		assert.deepStrictEqual(completions(LIST, `list:\n  titleKey: admin.${CARET}\n`), ["common", "permissions"]);
 		assert.deepStrictEqual(completions(LIST, `list:\n  titleKey: admin.common.cr${CARET}\n`), ["created_by", "only_en"]);
 	});
 

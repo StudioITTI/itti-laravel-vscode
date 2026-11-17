@@ -7,3 +7,13 @@ fields:
     rel:
       name: roles
       title_field: name
+  lines:
+    array-item:
+      fields:
+        qty:
+          label: Qty
+  notes:
+    input: textarea
+  body:
+    input: html
+    html-preset: minimal

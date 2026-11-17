@@ -1,9 +1,6 @@
 import { Variant } from "../support/lang";
-import { Project } from "../support/project";
+import { COMPLETION_MARKER as MARKER, Project } from "../support/project";
 import { Host, hostsIn, Ref } from "./hosts";
-
-/** Inserted at the cursor before parsing, so an empty or half-typed value is still a string with a reference. */
-export const MARKER = "IttiCompletionMarker";
 
 /** The non-empty reference under `offset` (inclusive of its end, as a cursor right after a word is still on it). */
 export function refAt(hosts: Host[], offset: number): Ref | undefined {

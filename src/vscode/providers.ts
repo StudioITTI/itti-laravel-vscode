@@ -40,7 +40,7 @@ export class Projects {
 	changed(file: string, text: string | undefined): void {
 		if (text === undefined) this.files.overlay.delete(norm(file));
 		else this.files.overlay.set(norm(file), text);
-		if (/\.(php|json)$/i.test(file) || path.basename(file) === "ModelSchema.yaml") this.invalidate();
+		if (/\.(php|json|vue)$/i.test(file) || path.basename(file) === "ModelSchema.yaml") this.invalidate();
 	}
 
 	invalidate(): void {
@@ -87,16 +87,23 @@ const ITEM_KINDS: Record<VariantKind, vscode.CompletionItemKind> = {
 	leaf: vscode.CompletionItemKind.Value,
 	relation: vscode.CompletionItemKind.Method,
 	field: vscode.CompletionItemKind.Field,
+	icon: vscode.CompletionItemKind.Color,
+	reference: vscode.CompletionItemKind.Reference,
+	file: vscode.CompletionItemKind.File,
+	slot: vscode.CompletionItemKind.Snippet,
 };
 
 export class Completions implements vscode.CompletionItemProvider {
-	constructor(private projects: Projects) {}
+	private document?: vscode.TextDocument;
+
+	constructor(private projects: Projects, private iconPreview: (document: vscode.TextDocument, icon: string) => vscode.MarkdownString | undefined) {}
 
 	provideCompletionItems(document: vscode.TextDocument, position: vscode.Position): vscode.CompletionItem[] | undefined {
 		const project = this.projects.of(document);
 		if (!project) return undefined;
 		const found = completionAt(project, document.fileName, document.getText(), document.offsetAt(position));
 		if (!found) return undefined;
+		this.document = document;
 		const range = new vscode.Range(document.positionAt(found.start), document.positionAt(found.end));
 		return found.variants.map(v => {
 			const item = new vscode.CompletionItem({ label: v.label, description: v.detail }, ITEM_KINDS[v.kind]);
@@ -107,6 +114,13 @@ export class Completions implements vscode.CompletionItemProvider {
 			}
 			return item;
 		});
+	}
+
+	/** An icon's picture, drawn only for the item being looked at. */
+	resolveCompletionItem(item: vscode.CompletionItem): vscode.CompletionItem {
+		const label = typeof item.label === "string" ? item.label : item.label.label;
+		if (item.kind === vscode.CompletionItemKind.Color && this.document) item.documentation = this.iconPreview(this.document, label);
+		return item;
 	}
 }
 

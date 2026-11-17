@@ -2,7 +2,7 @@ import * as path from "node:path";
 import { entries, entry, nodeTarget, PhpNode, phpFile, returnedArray, stringValue } from "./php";
 import { Project, Target } from "./project";
 
-export type VariantKind = "group" | "branch" | "leaf" | "relation" | "field";
+export type VariantKind = "group" | "branch" | "leaf" | "relation" | "field" | "icon" | "reference" | "file" | "slot";
 
 /** A completion candidate; `continues` means accepting it appends `.` and asks again. */
 export interface Variant {

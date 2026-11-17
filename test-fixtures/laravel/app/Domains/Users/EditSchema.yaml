@@ -1,0 +1,10 @@
+edit:
+  formLayout:
+    - slot: two_factor
+    - slot: locale_switcher
+    - repeater: lines
+      presentation: tabs
+      tabTitle: qty
+    - list: users.logins
+      cells:
+        activity: login_activity

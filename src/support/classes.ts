@@ -26,6 +26,7 @@ export interface ClassInfo {
 	/** the `$table` property's default, when a string */
 	table?: string;
 	target: Target;
+	node: PhpNode;
 }
 
 const KINDS = new Set(["class", "trait", "interface"]);
@@ -68,6 +69,7 @@ function classesIn(project: Project, file: string): ClassInfo[] {
 			traits: [],
 			methods: [],
 			target: { file, start: s.name.loc.start.offset, end: s.name.loc.end.offset },
+			node: s,
 		};
 		if (s.kind === "interface") cls.extends = undefined;
 		for (const member of s.body ?? []) {
@@ -97,6 +99,6 @@ function classesIn(project: Project, file: string): ClassInfo[] {
 }
 
 /** A `name` node as written, with the leading `\` of a fully qualified one. */
-function nameOf(n: PhpNode): string {
+export function nameOf(n: PhpNode): string {
 	return n.resolution === "fqn" && !n.name.startsWith("\\") ? `\\${n.name}` : n.name;
 }

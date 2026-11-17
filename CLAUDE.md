@@ -24,11 +24,14 @@ npm run vsix          # package
 
 - `src/extension.ts` — activation, file watching, invalidation.
 - `src/support/` — editor-independent resolvers (SPEC §4): `php.ts` (php-parser helpers, `config()`), `lang.ts`,
-  `classes.ts` (class index over `app/`), `models.ts`, `migrations.ts`, `fieldPath.ts`, `yaml.ts`.
-- `src/features/` — editor-independent host strings (SPEC §5–6): `hosts.ts` turns a file's text into references and
-  problems; `lookup.ts` finds the reference or completion at an offset (a marker is inserted at the cursor, like
-  IntelliJ's dummy identifier).
-- `src/vscode/` — the thin VS Code adapters: definition, completion, diagnostics.
+  `classes.ts` (class index over `app/`), `models.ts`, `migrations.ts`, `fieldPath.ts`, `yaml.ts`, `routes.ts`,
+  `views.ts`, `vue.ts` (slots and `.vue` imports, via `@vue/compiler-dom`), `icons.ts` (`@mdi/font`, glyphs drawn to
+  SVG with opentype.js), `domains.ts`, `registries.ts` (permission sets, mail templates).
+- `src/features/` — editor-independent host strings (SPEC §5–7): `hosts.ts` turns a file's text into references and
+  problems; `markers.ts` the navigation markers; `lookup.ts` finds the reference or completion at an offset (a marker
+  is inserted at the cursor, like IntelliJ's dummy identifier — anything matching a value's shape must allow for it).
+- `src/vscode/` — the thin VS Code adapters: definition, completion, diagnostics (`providers.ts`), code lenses and
+  gutter icons (`extras.ts`).
 - Keep `vscode` imports out of `support/` and `features/` so they stay unit-testable.
 - Everything derived from files is memoised per `Project` and dropped by `invalidate()` (any PHP, JSON or
   ModelSchema change); parsed PHP ASTs are kept per file text across invalidations. The project may sit on a

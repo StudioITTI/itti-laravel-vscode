@@ -58,7 +58,7 @@ export function statements(ast: PhpNode): PhpNode[] {
 	return out;
 }
 
-function ctxOf(ast: PhpNode): Ctx {
+export function ctxOf(ast: PhpNode): Ctx {
 	const ns = (ast.children ?? []).find((c: PhpNode) => c.kind === "namespace");
 	const uses = new Map<string, string>();
 	for (const s of statements(ast)) {
@@ -142,6 +142,46 @@ export function entries(array: PhpNode): Entry[] {
 
 export function entry(array: PhpNode, key: string): Entry | undefined {
 	return entries(array).find(e => e.key === key);
+}
+
+/** Each node's parent, for walking outwards. */
+export function parentMap(ast: PhpNode): Map<PhpNode, PhpNode> {
+	const out = new Map<PhpNode, PhpNode>();
+	walk(ast, (n, parents) => {
+		if (parents.length) out.set(n, parents[parents.length - 1]);
+	});
+	return out;
+}
+
+export function ancestors(node: PhpNode, parents: Map<PhpNode, PhpNode>): PhpNode[] {
+	const out: PhpNode[] = [];
+	for (let p = parents.get(node); p; p = parents.get(p)) out.push(p);
+	return out;
+}
+
+const LOOKUPS = new Set(["propertylookup", "nullsafepropertylookup", "staticlookup"]);
+
+/** The method or function a call calls: `$x->name()`, `X::name()`, `name()`. */
+export function callName(call: PhpNode): string | undefined {
+	if (call.kind !== "call") return undefined;
+	if (LOOKUPS.has(call.what?.kind)) return call.what.offset?.name;
+	if (call.what?.kind === "name") return call.what.name.replace(/^\\/, "");
+	return undefined;
+}
+
+/** The expression a method is called on (`$x` in `$x->m()`), or the class name node of a static call. */
+export function receiver(call: PhpNode): PhpNode | undefined {
+	return LOOKUPS.has(call.what?.kind) ? call.what.what : undefined;
+}
+
+/** The key of the array entry a value sits in, and for a list item, the key of the array holding the list. */
+export function keysAround(node: PhpNode, parents: Map<PhpNode, PhpNode>): { key?: string; listKey?: string } {
+	const e = parents.get(node);
+	if (e?.kind !== "entry" || e.value !== node) return {};
+	if (e.key) return { key: stringValue(e.key) };
+	const array = parents.get(e);
+	const holder = array && parents.get(array);
+	return { listKey: holder?.kind === "entry" && holder.value === array ? stringValue(holder.key) : undefined };
 }
 
 /** `config('a.b.c')` (SPEC §4.1): the expression stored under that key, and the file it is in. */

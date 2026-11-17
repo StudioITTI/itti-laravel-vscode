@@ -91,6 +91,9 @@ export class Project {
 	}
 }
 
+/** Inserted at the cursor before parsing for completion, so an empty or half-typed value is still a string. */
+export const COMPLETION_MARKER = "IttiCompletionMarker";
+
 /** A place a reference resolves to: a range of a file (offsets), or the whole file (0, 0). */
 export interface Target {
 	file: string;

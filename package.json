@@ -31,7 +31,8 @@
 		"vsix": "vsce package --no-dependencies --allow-missing-repository --skip-license"
 	},
 	"dependencies": {
-		"@vue/compiler-sfc": "3.5.44",
+		"@vue/compiler-dom": "3.5.44",
+		"opentype.js": "2.0.0",
 		"php-parser": "3.7.0",
 		"yaml": "2.9.1"
 	},
