@@ -1,0 +1,4 @@
+{
+    "auth.whole_key": "Ключ, който Laravel чете цял от JSON файла",
+    "admin.chrome.cancel": "Отказ"
+}

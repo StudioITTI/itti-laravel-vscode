@@ -1,7 +1,7 @@
 <script setup>
 import LocalizedForm from "../../../Components/LocalizedForm.vue";
 
-const title = t('admin.common.created_by');
+const title = t('admin.chrome.cancel');
 </script>
 
 <template>

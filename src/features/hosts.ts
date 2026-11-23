@@ -4,6 +4,7 @@ import { ClassInfo } from "../support/classes";
 import { controllerOfResource, modelOf, pagesOfModel, schemaFilesOf } from "../support/domains";
 import { PathMode, walkPath } from "../support/fieldPath";
 import { iconIndex, iconTarget, isIconName } from "../support/icons";
+import { jsonLocales, jsonTarget, jsonVariants, resolveJson } from "../support/jsonLang";
 import { inJson, langTarget, langVariants, locales, resolveLang, Variant } from "../support/lang";
 import { fields, modelForSchemaFile, related, relation, schemaFields } from "../support/models";
 import {
@@ -25,6 +26,8 @@ export interface Ref {
 	variants(): Variant[];
 	/** an `mdi-…` icon name, drawn beside the line */
 	icon?: string;
+	/** false for a frontend key's earlier segments: they resolve to the whole key but are not usages of it */
+	usage?: boolean;
 }
 
 export interface Problem {
@@ -32,8 +35,8 @@ export interface Problem {
 	end: number;
 	message: string;
 	severity: "warning" | "weak";
-	/** SPEC §10: add the key to these locales */
-	addTranslation?: { segments: string[]; locales: string[] };
+	/** SPEC §10: add the key to these locales — into the JSON files for a frontend key */
+	addTranslation?: { segments: string[]; locales: string[]; json?: boolean };
 }
 
 /** A string that carries references (SPEC §2, "Host string"). */
@@ -365,7 +368,7 @@ function codeOf(arg: PhpNode | undefined, parents: Map<PhpNode, PhpNode>): strin
 function jsHosts(project: Project, text: string): Host[] {
 	const out: Host[] = [];
 	for (const m of text.matchAll(TRANSLATE_CALL)) {
-		out.push(langHost(project, m.index! + m[0].length - m[3].length - 1, m[3]));
+		out.push(frontendHost(project, m.index! + m[0].length - m[3].length - 1, m[3]));
 	}
 	for (const m of text.matchAll(QUOTED_ICON)) if (isIconName(m[2])) out.push(iconHost(project, m.index! + 1, m[2]));
 	return out;
@@ -421,6 +424,40 @@ export function langHost(project: Project, start: number, key: string): Host {
 			if (found.size === 0) {
 				return inJson(project, trimmed) ? [] : [{ ...range, severity: "warning", message: `Unknown translation key '${trimmed}'` }];
 			}
+			return missing.length
+				? [{ ...range, severity: "weak", message: `Translation '${trimmed}' missing in: ${missing.join(", ")}` }]
+				: [];
+		},
+	};
+}
+
+/** §6.14: a frontend key, read by the SPA from `lang/<locale>.json` only; every segment resolves to the whole key. */
+export function frontendHost(project: Project, start: number, key: string): Host {
+	const trimmed = key.trimEnd();
+	if (!trimmed || /::|[\s/${]/.test(trimmed)) return NONE;
+	const segments = trimmed.split(".");
+	let hits: ReturnType<typeof resolveJson> | undefined;
+	const resolved = () => hits ??= resolveJson(project, trimmed);
+	const refs: Ref[] = [];
+	let offset = start;
+	segments.forEach((segment, i) => {
+		refs.push({
+			start: offset,
+			end: offset + segment.length,
+			targets: () => segment ? resolved().map(jsonTarget) : [],
+			variants: () => jsonVariants(project, segments.slice(0, i)),
+			usage: i === segments.length - 1,
+		});
+		offset += segment.length + 1;
+	});
+	return {
+		refs,
+		problems: () => {
+			if (segments.length < 2 || segments.some(s => !s)) return [];
+			const found = new Set(resolved().map(h => h.locale));
+			const missing = jsonLocales(project).filter(l => !found.has(l));
+			const range = { start, end: start + trimmed.length, addTranslation: { segments, locales: missing, json: true } };
+			if (found.size === 0) return [{ ...range, severity: "warning", message: `Unknown translation key '${trimmed}'` }];
 			return missing.length
 				? [{ ...range, severity: "weak", message: `Translation '${trimmed}' missing in: ${missing.join(", ")}` }]
 				: [];

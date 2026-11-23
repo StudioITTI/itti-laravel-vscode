@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import { isMap, isScalar, isSeq, Pair } from "yaml";
+import { isJsonLangFile, jsonTarget, parseJsonObject, resolveJson } from "../support/jsonLang";
 import { langTarget, resolveLang } from "../support/lang";
 import { snake } from "../support/models";
 import { ancestors, nodeTarget, parentMap, parsePhp, PhpNode, statements, stringValue, walk } from "../support/php";
@@ -17,7 +18,7 @@ export interface Edit {
 	text: string;
 }
 
-export type DeclKind = "lang" | "permission" | "placeholder" | "column" | "method" | "yaml-key" | "slot";
+export type DeclKind = "lang" | "frontend" | "permission" | "placeholder" | "column" | "method" | "yaml-key" | "slot";
 
 /** What find-references and rename start from (SPEC §8): the declared things, and the words their usages contain. */
 export interface Decl {
@@ -50,8 +51,21 @@ export function declarationAt(project: Project, file: string, text: string, offs
 	const own = ext === ".php" ? phpDeclaration(project, file, text, offset)
 		: (ext === ".yaml" || ext === ".yml") && file.endsWith("Schema.yaml") ? yamlDeclaration(file, text, offset)
 		: ext === ".vue" ? slotDeclaration(file, text, offset)
+		: ext === ".json" && isJsonLangFile(project, file) ? jsonDeclaration(project, file, text, offset)
 		: undefined;
 	return own ?? usageDeclaration(project, file, text, offset);
+}
+
+/** A key of a JSON lang file: a frontend key, in every locale; renamed by its last segment (SPEC §8.1, §8.3). */
+function jsonDeclaration(project: Project, file: string, text: string, offset: number): Decl | undefined {
+	const entry = parseJsonObject(text).entries.find(e => offset >= e.start && offset <= e.end);
+	if (!entry) return undefined;
+	const name = entry.key.split(".").pop()!;
+	const targets = resolveJson(project, entry.key).map(jsonTarget);
+	return {
+		kind: "frontend", targets: targets.length ? targets : [{ file, start: entry.start, end: entry.end }], words: [name],
+		start: entry.end - 1 - name.length, end: entry.end - 1, name, renamable: true,
+	};
 }
 
 function phpDeclaration(project: Project, file: string, text: string, offset: number): Decl | undefined {
@@ -154,7 +168,15 @@ function usageDeclaration(project: Project, file: string, text: string, offset: 
 	if (!targets.length) return undefined;
 	const name = text.slice(ref.start, ref.end);
 	const host = hosts.find(h => h.refs.includes(ref))!;
-	const isLangLast = targets.every(t => LANG_FILE.test(project.rel(t.file)) && t.end > t.start) && host.refs[host.refs.length - 1] === ref;
+	const last = host.refs[host.refs.length - 1];
+	if (ref.usage !== undefined) {
+		// a frontend key: any segment finds the key's usages; only the last renames
+		return {
+			kind: "frontend", targets, words: [text.slice(last.start, last.end)],
+			start: ref.start, end: ref.end, name, renamable: ref.usage,
+		};
+	}
+	const isLangLast = targets.every(t => LANG_FILE.test(project.rel(t.file)) && t.end > t.start) && last === ref;
 	return {
 		kind: isLangLast ? "lang" : "yaml-key", targets, words: [name],
 		start: ref.start, end: ref.end, name, renamable: isLangLast,
@@ -181,6 +203,7 @@ export function findUsages(project: Project, decl: Decl): Usage[] {
 		if (!text || !decl.words.some(w => text.includes(w))) continue;
 		for (const host of hostsIn(project, file, text)) {
 			for (const ref of host.refs) {
+				if (ref.usage === false) continue;
 				if (ref.start < ref.end && ref.targets().some(t => decl.targets.some(d => same(t, d)))) {
 					out.push({ file, start: ref.start, end: ref.end, text: text.slice(ref.start, ref.end) });
 				}
@@ -198,7 +221,14 @@ export function renameEdits(project: Project, decl: Decl, newName: string): Edit
 		file: u.file, start: u.start, end: u.end,
 		text: decl.kind === "method" && u.text !== decl.name && decl.words.includes(u.text) ? derived : newName,
 	}));
-	if (decl.kind !== "method") {
+	if (decl.kind === "frontend") {
+		// the last segment of each locale's whole JSON key
+		for (const t of decl.targets) {
+			const key = project.files.read(t.file)?.slice(t.start + 1, t.end - 1) ?? "";
+			edits.push({ file: t.file, start: t.start + 1 + key.lastIndexOf(".") + 1, end: t.end - 1, text: newName });
+		}
+	}
+	else if (decl.kind !== "method") {
 		for (const t of decl.targets) {
 			const quoted = decl.kind !== "yaml-key" && decl.kind !== "slot";
 			edits.push({ file: t.file, start: quoted ? t.start + 1 : t.start, end: quoted ? t.end - 1 : t.end, text: newName });

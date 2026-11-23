@@ -1,3 +1,5 @@
 {
-	"auth.whole_key": "A key Laravel reads whole from the JSON file"
+    "auth.whole_key": "A key Laravel reads whole from the JSON file",
+    "admin.chrome.cancel": "Cancel",
+    "admin.chrome.only_en": "Only here"
 }

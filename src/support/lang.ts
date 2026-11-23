@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import { entries, entry, nodeTarget, PhpNode, phpFile, returnedArray, stringValue } from "./php";
+import { resolveJson } from "./jsonLang";
 import { Project, Target } from "./project";
 
 export type VariantKind = "group" | "branch" | "leaf" | "relation" | "field" | "icon" | "reference" | "file" | "slot";
@@ -90,10 +91,5 @@ export function langVariants(project: Project, prefix: string[]): Variant[] {
 
 /** A key used whole in `<locale>.json`. */
 export function inJson(project: Project, key: string): boolean {
-	const texts = project.cached("lang:json", () => LANG_DIRS.flatMap(base =>
-		project.files.list(project.abs(base), n => n.endsWith(".json"))
-			.filter(f => path.dirname(f) === project.abs(base))
-			.map(f => project.files.read(f) ?? "")));
-	const needle = JSON.stringify(key);
-	return texts.some(t => t.includes(needle));
+	return resolveJson(project, key).length > 0;
 }

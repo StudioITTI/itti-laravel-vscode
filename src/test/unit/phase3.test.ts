@@ -1,7 +1,8 @@
 import * as assert from "node:assert";
 import * as path from "node:path";
 import { hostsIn } from "../../features/hosts";
-import { addTranslationEdits } from "../../features/translations";
+import { addJsonTranslationEdits, addTranslationEdits } from "../../features/translations";
+import { completionAt } from "../../features/lookup";
 import { declarationAt, Decl, Edit, findUsages, renameEdits } from "../../features/usages";
 import { DiskFiles, Project } from "../../support/project";
 
@@ -42,7 +43,7 @@ describe("find references", () => {
 		assert.deepStrictEqual(usageFiles(p, decl), ["app/Domains/Users/ListSchema.yaml: creator"]);
 	});
 
-	it("from a lang key, in every locale, to YAML, PHP and Vue", () => {
+	it("from a lang key, in every locale, to YAML and PHP (a Vue t() is a frontend key)", () => {
 		const p = project();
 		const decl = declAt(p, "resources/lang/en/admin.php", "'created_by'")!;
 		assert.strictEqual(decl.kind, "lang");
@@ -50,7 +51,6 @@ describe("find references", () => {
 		assert.deepStrictEqual(usageFiles(p, decl), [
 			"app/Domains/Users/ListSchema.yaml: created_by",
 			"config/cms-blocks.php: created_by",
-			"resources/js/Pages/Admin/Users/Edit.vue: created_by",
 		]);
 	});
 
@@ -95,7 +95,6 @@ describe("rename", () => {
 		assert.ok(files.get("resources/lang/en/admin.php")!.includes("'made_by' => 'Created by'"));
 		assert.ok(files.get("resources/lang/bg/admin.php")!.includes("'made_by' => 'Създаден от'"));
 		assert.ok(files.get("app/Domains/Users/ListSchema.yaml")!.includes("titleKey: admin.common.made_by"));
-		assert.ok(files.get("resources/js/Pages/Admin/Users/Edit.vue")!.includes("t('admin.common.made_by')"));
 		assert.ok(files.get("config/cms-blocks.php")!.includes("'labelKey' => 'admin.common.made_by'"));
 	});
 
@@ -141,5 +140,54 @@ describe("add translation", () => {
 		const p = project();
 		const files = applied(p, addTranslationEdits(p, ["admin", "fresh", "key_one"], ["bg"]));
 		assert.ok(files.get("resources/lang/bg/admin.php")!.includes("\t],\n\t'fresh' => ['key_one' => 'Key one'],\n];"));
+	});
+});
+
+describe("frontend keys", () => {
+	const VUE = "resources/js/Pages/Admin/Users/Edit.vue";
+
+	it("complete from the JSON keys, segment by segment", () => {
+		const p = project();
+		const at = (text: string) => completionAt(p, path.join(ROOT, VUE), text.replace("‸", ""), text.indexOf("‸"))?.variants.map(v => v.label);
+		assert.deepStrictEqual(at("t('admin.‸')"), ["chrome"]);
+		assert.deepStrictEqual(at("t('admin.chrome.‸')"), ["cancel", "only_en"]);
+	});
+
+	it("warn over the JSON locales and offer the JSON quick fix", () => {
+		const p = project();
+		const problems = hostsIn(p, path.join(ROOT, VUE), "t('admin.chrome.brand_new'); t('admin.chrome.only_en'); t('admin.common.created_by')")
+			.flatMap(h => h.problems());
+		assert.deepStrictEqual(problems.map(x => [x.message, x.addTranslation?.json]), [
+			["Unknown translation key 'admin.chrome.brand_new'", true],
+			["Translation 'admin.chrome.only_en' missing in: bg", true],
+			// in resources/lang, but the SPA never reads that
+			["Unknown translation key 'admin.common.created_by'", true],
+		]);
+		const files = applied(p, addJsonTranslationEdits(p, "admin.chrome.brand_new", ["en", "bg"]));
+		assert.strictEqual(files.get("lang/bg.json"),
+			'{\n    "auth.whole_key": "Ключ, който Laravel чете цял от JSON файла",\n    "admin.chrome.cancel": "Отказ",\n    "admin.chrome.brand_new": "Brand new"\n}\n');
+		assert.ok(files.get("lang/en.json")!.endsWith('"admin.chrome.only_en": "Only here",\n    "admin.chrome.brand_new": "Brand new"\n}\n'));
+		assert.ok(applied(p, addJsonTranslationEdits(p, "admin.chrome.only_en", ["bg"])).get("lang/bg.json")!.includes('"admin.chrome.only_en": "Only here"\n}'));
+	});
+
+	it("find their t() calls from the JSON key, and rename the last segment everywhere", () => {
+		const p = project();
+		const decl = declAt(p, "lang/en.json", "admin.chrome.cancel")!;
+		assert.strictEqual(decl.kind, "frontend");
+		assert.strictEqual(decl.targets.length, 2);
+		assert.deepStrictEqual(usageFiles(p, decl), [`${VUE}: cancel`]);
+		const files = applied(p, renameEdits(p, decl, "abort"));
+		assert.ok(files.get("lang/en.json")!.includes('"admin.chrome.abort": "Cancel"'));
+		assert.ok(files.get("lang/bg.json")!.includes('"admin.chrome.abort": "Отказ"'));
+		assert.ok(files.get(VUE)!.includes("t('admin.chrome.abort')"));
+	});
+
+	it("rename from a usage's last segment only", () => {
+		const p = project();
+		const last = declAt(p, VUE, "cancel")!;
+		assert.ok(last.renamable && last.kind === "frontend" && last.targets.length === 2);
+		const other = declAt(p, VUE, "chrome")!;
+		assert.ok(!other.renamable);
+		assert.deepStrictEqual(usageFiles(p, other), [`${VUE}: cancel`]);
 	});
 });

@@ -61,8 +61,8 @@ export function activate(context: vscode.ExtensionContext) {
 			projects.changed(e.document.fileName, e.document.getText());
 			diagnostics.schedule(e.document);
 			decorate(vscode.window.visibleTextEditors.find(ed => ed.document === e.document));
-			// an edit to a lang file, a model, a route file, a page or ModelSchema changes what other files resolve to
-			if (/\.(php|vue)$|ModelSchema\.yaml$/i.test(e.document.fileName)) recheckAll();
+			// an edit to a lang file (PHP or JSON), a model, a route file, a page or ModelSchema changes what other files resolve to
+			if (/\.(php|vue|json)$|ModelSchema\.yaml$/i.test(e.document.fileName)) recheckAll();
 		}),
 		vscode.workspace.onDidCloseTextDocument(d => {
 			projects.changed(d.fileName, undefined);

@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { addTranslationEdits } from "../features/translations";
+import { addJsonTranslationEdits, addTranslationEdits } from "../features/translations";
 import { declarationAt, Edit, findUsages, methodAt, renameEdits } from "../features/usages";
 import { Projects } from "./providers";
 
@@ -65,9 +65,10 @@ export class TranslationFixes implements vscode.CodeActionProvider {
 		return this.projects.hosts(document).flatMap(h => h.problems())
 			.filter(p => p.addTranslation?.locales.length && p.start <= end && start <= p.end)
 			.map(p => {
-				const { segments, locales } = p.addTranslation!;
+				const { segments, locales, json } = p.addTranslation!;
 				const action = new vscode.CodeAction(`Add '${segments.join(".")}' to ${locales.join(", ")}`, vscode.CodeActionKind.QuickFix);
-				action.edit = workspaceEdit(this.projects, addTranslationEdits(project, segments, locales));
+				const edits = json ? addJsonTranslationEdits(project, segments.join("."), locales) : addTranslationEdits(project, segments, locales);
+				action.edit = workspaceEdit(this.projects, edits);
 				action.diagnostics = context.diagnostics.filter(d => d.source === "itti" && document.offsetAt(d.range.start) === p.start);
 				action.isPreferred = true;
 				return action;

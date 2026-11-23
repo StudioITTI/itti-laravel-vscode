@@ -5,8 +5,8 @@ import { completionAt, refAt } from "../features/lookup";
 import { VariantKind } from "../support/lang";
 import { DiskFiles, findRoot, norm, Project, Target } from "../support/project";
 
-const EXTENSIONS = new Set([".yaml", ".yml", ".php", ".js", ".ts", ".mjs", ".vue"]);
-export const SELECTOR: vscode.DocumentSelector = { scheme: "file", pattern: "**/*.{yaml,yml,php,js,ts,mjs,vue}" };
+const EXTENSIONS = new Set([".yaml", ".yml", ".php", ".js", ".ts", ".mjs", ".vue", ".json"]);
+export const SELECTOR: vscode.DocumentSelector = { scheme: "file", pattern: "**/*.{yaml,yml,php,js,ts,mjs,vue,json}" };
 
 /** The Laravel projects of the open files, sharing one view of the disk with unsaved edits laid over it. */
 export class Projects {

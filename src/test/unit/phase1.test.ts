@@ -53,10 +53,10 @@ describe("translation keys", () => {
 		]);
 	});
 
-	it("are found in Vue $t() calls", () => {
-		const segments = segmentsAt("resources/js/Pages/Admin/Users/Edit.vue", `<template><div>{{ $t('admin.common.${CARET}created_by') }}</div></template>`);
-		assert.strictEqual(segments.length, 3);
-		assert.strictEqual(segments[2].length, 2);
+	it("in Vue $t() calls resolve in lang/<locale>.json, every segment to the whole key", () => {
+		const segments = segmentsAt("resources/js/Pages/Admin/Users/Edit.vue", `<template><div>{{ $t('admin.chrome.${CARET}cancel') }}</div></template>`);
+		const json = ['lang/en.json: "admin.chrome.cancel"', 'lang/bg.json: "admin.chrome.cancel"'];
+		assert.deepStrictEqual(segments, [json, json, json]);
 	});
 
 	it("are found in PHP labelKey arrays", () => {

@@ -1,4 +1,5 @@
 import * as path from "node:path";
+import { jsonLangFiles, resolveJson } from "../support/jsonLang";
 import { langText, localeDirs, resolveLang } from "../support/lang";
 import { entry, PhpNode, phpFile, returnedArray } from "../support/php";
 import { Project } from "../support/project";
@@ -30,6 +31,27 @@ export function addTranslationEdits(project: Project, segments: string[], missin
 		const last = segments[segments.length - 1];
 		const text1 = segments.slice(i, -1).reduceRight((inner, seg) => `${quote(seg)} => [${inner}]`, `${quote(last)} => ${quote(value)}`);
 		edits.push(insertion(file.file, text, array, text1));
+	}
+	return edits;
+}
+
+/** SPEC §10 for a frontend key: `"key": "value"` after the last entry of each missing locale's JSON file. */
+export function addJsonTranslationEdits(project: Project, key: string, missing: string[]): Edit[] {
+	const value = resolveJson(project, key).map(h => h.entry.value).find(v => v !== undefined) ?? readable(key.split(".").pop()!);
+	const line = `${JSON.stringify(key)}: ${JSON.stringify(value)}`;
+	const edits: Edit[] = [];
+	const seen = new Set<string>();
+	for (const f of jsonLangFiles(project)) {
+		if (!missing.includes(f.locale) || seen.has(f.locale) || f.byKey.has(key) || f.parsed.open < 0 || f.parsed.close < 0) continue;
+		seen.add(f.locale);
+		const last = f.parsed.entries[f.parsed.entries.length - 1];
+		if (!last) {
+			edits.push({ file: f.file, start: f.parsed.open + 1, end: f.parsed.close, text: `\n    ${line}\n` });
+			continue;
+		}
+		const text = project.files.read(f.file) ?? "";
+		// JSON has no trailing comma: the old last entry gets one, the new one none
+		edits.push({ file: f.file, start: last.valueEnd, end: last.valueEnd, text: `,\n${indentAt(text, last.start)}${line}` });
 	}
 	return edits;
 }
