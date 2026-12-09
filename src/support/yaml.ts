@@ -11,6 +11,8 @@ export interface YamlValue {
 	text: string;
 	/** the mapping the value sits in, when it is a mapping value */
 	map?: YAMLMap;
+	/** per path entry, the mapping holding that key (undefined for `[]`) */
+	maps: (YAMLMap | undefined)[];
 }
 
 export function parseYaml(text: string): Document {
@@ -24,22 +26,22 @@ export function keyText(pair: Pair): string {
 /** Every plain or quoted scalar value of the document (keys and block scalars excluded). */
 export function yamlValues(doc: Document, source: string): YamlValue[] {
 	const out: YamlValue[] = [];
-	const add = (node: unknown, path: string[], map?: YAMLMap) => {
+	const add = (node: unknown, path: string[], maps: (YAMLMap | undefined)[]) => {
 		if (isScalar(node)) {
 			const range = valueRange(node);
-			if (range) out.push({ node, path, start: range[0], end: range[1], text: source.slice(range[0], range[1]), map });
+			if (range) out.push({ node, path, start: range[0], end: range[1], text: source.slice(range[0], range[1]), map: maps[maps.length - 1], maps });
 		}
-		else visit(node, path);
+		else visit(node, path, maps);
 	};
-	const visit = (node: unknown, path: string[]) => {
+	const visit = (node: unknown, path: string[], maps: (YAMLMap | undefined)[]) => {
 		if (isMap(node)) {
-			for (const pair of node.items) add(pair.value, [...path, keyText(pair)], node);
+			for (const pair of node.items) add(pair.value, [...path, keyText(pair)], [...maps, node]);
 		}
 		else if (isSeq(node)) {
-			for (const item of node.items) add(item, [...path, "[]"]);
+			for (const item of node.items) add(item, [...path, "[]"], [...maps, undefined]);
 		}
 	};
-	visit(doc.contents, []);
+	visit(doc.contents, [], []);
 	return out;
 }
 

@@ -260,8 +260,8 @@ then `formLayout`, has ≥ 3 entries and does not contain `props`.
 
 | # | Condition | Kind |
 |---|---|---|
-| Y4 | in layout, not inside `item`, last path entry `repeater` | Field path **+** repeater check (§6.13) |
-| Y5 | path is `list.columns.[]`, `list.columns.[].field`, `list.search.[]`, `list.totals.[].field`, `list.filters.<any>.[]`, `list.filters.<any>.[].field`; or in layout, not inside `item`, last entry `[]` (bare item) or `field` | Field path |
+| Y4 | in layout, not inside a repeater's `item`, last path entry `repeater` | Field path **+** repeater check (§6.13) |
+| Y5 | path is `list.columns.[]`, `list.columns.[].field`, `list.search.[]`, `list.totals.[].field`, `list.filters.<any>.[]`, `list.filters.<any>.[].field`; or in layout, not inside a repeater's `item` (whose names are relative to the item), last entry `[]` (bare item) or `field`, or `item` with a sibling `colspan:` key | Field path |
 | Y6 | in layout, last entry `slot` or `emptySlot`, or the value of any key inside a `cells:` mapping | Slot |
 | Y7 | in layout, last entry `list` | Resource |
 | Y8 | in layout, last entry `tabTitle` | Repeater item field, using the sibling `repeater:` value |
@@ -290,9 +290,11 @@ then `formLayout`, has ≥ 3 entries and does not contain `props`.
 
 P5 checks the method name before resolving the call, so string arguments of unrelated calls cost nothing.
 
-**P14 registry layout.** Walk up the string's enclosing array keys: if one is `props` or `item`, stop (no reference).
+**P14 registry layout.** Walk up the string's enclosing array keys: if one is `props`, or an `item` whose array also has
+a `repeater` key (its names are relative to the item), stop (no reference).
 The first enclosing key `formLayout` identifies an entry (the array holding it); the entry must have a `fields` array.
-The string qualifies if it is a bare list item, or the value of key `field` or `repeater`. It resolves against the
+The string qualifies if it is a bare list item, the value of key `field` or `repeater`, or the value of key `item` in an array
+that also has a `colspan` key. It resolves against the
 entry's `fields` keys.
 
 ### 5.3 JavaScript / TypeScript / Vue script and template expressions

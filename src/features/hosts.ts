@@ -16,7 +16,7 @@ import { mailPlaceholders, mailTemplates, permissionMap, permissionSet } from ".
 import { findRoute, routeIndex } from "../support/routes";
 import { viewIndex } from "../support/views";
 import { reachable, slotIndex } from "../support/vue";
-import { getPair, keyTarget, keyText, parseYaml, yamlValues } from "../support/yaml";
+import { getPair, keyTarget, keyText, parseYaml, yamlValues, YamlValue } from "../support/yaml";
 
 /** One reference: a range of the file (offsets) and what it points at. */
 export interface Ref {
@@ -94,12 +94,12 @@ function yamlHosts(project: Project, file: string, text: string): Host[] {
 		const m = modelOf()!;
 		const inLayout = isInLayout(v.path);
 
-		if (isLayoutField(v.path) && key === "repeater") {
+		if (isLayoutField(v) && key === "repeater") {
 			const host = fieldHost(project, m, v.start, v.text, "field");
 			out.push({ refs: host.refs, problems: () => [...host.problems(), ...repeaterProblems(project, m, v.start, v.text)] });
 		}
 		else if (["list.columns.[]", "list.columns.[].field", "list.search.[]", "list.totals.[].field"].includes(joined)
-			|| FILTER_PATH.test(joined) || isLayoutField(v.path)
+			|| FILTER_PATH.test(joined) || isLayoutField(v)
 			|| joined === "order.field" || joined === "order.scope.[]") {
 			out.push(fieldHost(project, m, v.start, v.text, "field"));
 		}
@@ -130,11 +130,15 @@ function isInLayout(p: string[]): boolean {
 	return p.length >= 3 && (p[0] === "edit" || p[0] === "create") && p[1] === "formLayout" && !p.includes("props");
 }
 
-/** A bare formLayout item, or a `field:` / `repeater:` value — not inside a repeater's `item`. */
-function isLayoutField(p: string[]): boolean {
-	if (!isInLayout(p) || p.includes("item")) return false;
+/**
+ * A bare formLayout item, a colspan's `item:`, or a `field:` / `repeater:` value — not inside a repeater's
+ * `item` (named relative to the item).
+ */
+function isLayoutField(v: YamlValue): boolean {
+	const p = v.path;
+	if (!isInLayout(p) || p.some((k, i) => k === "item" && getPair(v.maps[i], "repeater"))) return false;
 	const last = p[p.length - 1];
-	return last === "[]" || last === "field" || last === "repeater";
+	return last === "[]" || last === "field" || last === "repeater" || (last === "item" && !!getPair(v.map, "colspan"));
 }
 
 // ---------------------------------------------------------------- PHP (§5.2)
@@ -182,12 +186,15 @@ function phpHost(project: Project, file: string, text: string, ast: PhpNode, ctx
 function registryFieldHost(file: string, parents: Map<PhpNode, PhpNode>, n: PhpNode, start: number, value: string, key: string | undefined): Host | undefined {
 	const own = parents.get(n);
 	const bare = own?.kind === "entry" && own.value === n && !own.key;
-	if (!bare && key !== "field" && key !== "repeater") return undefined;
+	const hasSibling = (e: PhpNode, k: string) => { const arr = parents.get(e); return arr?.kind === "array" && !!entry(arr, k); };
+	const colspanItem = key === "item" && own?.kind === "entry" && hasSibling(own, "colspan");
+	if (!bare && !colspanItem && key !== "field" && key !== "repeater") return undefined;
 	let layout: PhpNode | undefined;
 	for (const a of ancestors(n, parents)) {
 		if (a.kind !== "entry") continue;
 		const k = stringValue(a.key);
-		if (k === "props" || k === "item") return undefined;
+		// a repeater's `item` names fields relative to the item
+		if (k === "props" || (k === "item" && hasSibling(a, "repeater"))) return undefined;
 		if (k === "formLayout") {
 			layout = a;
 			break;

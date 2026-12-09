@@ -84,6 +84,14 @@ describe("schema layout values", () => {
 		assert.deepStrictEqual(problems(EDIT, "edit:\n  formLayout:\n    - repeater: lines\n      tabTitle: nope\n"), ["Repeater 'lines' items have no field 'nope'"]);
 	});
 
+	it("a colspan's item is a field; a repeater's item is not", () => {
+		assert.ok(completions(EDIT, `edit:\n  formLayout:\n    - colspan: 2\n      item: ${CARET}\n`).includes("lines"));
+		assert.strictEqual(problems(EDIT, "edit:\n  formLayout:\n    - colspan: 2\n      item: nope\n").length, 1);
+		assert.ok(completions(EDIT, `edit:\n  formLayout:\n    - colspan: 2\n      item:\n        field: ${CARET}\n`).includes("lines"));
+		assert.ok(completions(EDIT, `edit:\n  formLayout:\n    - colspan: 2\n      item:\n        section:\n          - ${CARET}\n`).includes("lines"));
+		assert.deepStrictEqual(problems(EDIT, "edit:\n  formLayout:\n    - repeater: lines\n      item:\n        - nope\n        - colspan: 2\n          item: nope\n"), []);
+	});
+
 	it("a repeater needs an array-item", () => {
 		assert.deepStrictEqual(problems(EDIT, "edit:\n  formLayout:\n    - repeater: lines\n    - repeater: notes\n"),
 			["'notes' has no array-item in ModelSchema.yaml, so it cannot be a repeater"]);
@@ -127,6 +135,12 @@ describe("config registries", () => {
 		assert.deepStrictEqual(targetsIn("config/cms-blocks.php", "'title',"), ["config/cms-blocks.php: 'title'"]);
 		assert.deepStrictEqual(targetsIn("config/cms-blocks.php", "=> 'body'"), ["config/cms-blocks.php: 'body'"]);
 		assert.deepStrictEqual(problems("config/cms-blocks.php"), ["No field 'missing' in this entry's fields"]);
+	});
+
+	it("a registry colspan's item is a field; a repeater's item is not", () => {
+		const text = "<?php return ['x' => ['fields' => ['a' => []], 'formLayout' => ["
+			+ "['colspan' => 2, 'item' => 'b'], ['colspan' => 2, 'item' => ['field' => 'c']], ['repeater' => 'a', 'item' => ['d']]]]];";
+		assert.deepStrictEqual(problems("config/cms-popups.php", text), ["No field 'b' in this entry's fields", "No field 'c' in this entry's fields"]);
 	});
 });
 
