@@ -3,7 +3,7 @@ import { entries, entry, nodeTarget, PhpNode, phpFile, returnedArray, stringValu
 import { resolveJson } from "./jsonLang";
 import { Project, Target } from "./project";
 
-export type VariantKind = "group" | "branch" | "leaf" | "relation" | "field" | "icon" | "reference" | "file" | "slot";
+export type VariantKind = "group" | "branch" | "leaf" | "relation" | "field" | "icon" | "reference" | "file" | "slot" | "value";
 
 /** A completion candidate; `continues` means accepting it appends `.` and asks again. */
 export interface Variant {

@@ -91,6 +91,7 @@ const ITEM_KINDS: Record<VariantKind, vscode.CompletionItemKind> = {
 	reference: vscode.CompletionItemKind.Reference,
 	file: vscode.CompletionItemKind.File,
 	slot: vscode.CompletionItemKind.Snippet,
+	value: vscode.CompletionItemKind.EnumMember,
 };
 
 export class Completions implements vscode.CompletionItemProvider {

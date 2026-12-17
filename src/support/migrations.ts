@@ -1,4 +1,4 @@
-import { callName, nodeTarget, PhpNode, phpFile, stringValue, walk } from "./php";
+import { callName, configValue, nodeTarget, PhpNode, phpFile, stringValue, walk } from "./php";
 import { Project, Target } from "./project";
 
 const NAMED_COLUMN = new Set([
@@ -42,7 +42,7 @@ function tables(project: Project): Tables {
 					return;
 				}
 				if (!isSchema || (method !== "create" && method !== "table")) return;
-				const table = stringValue(n.arguments?.[0]);
+				const table = tableName(project, n.arguments?.[0]);
 				const fn = n.arguments?.[1];
 				const blueprint = fn?.arguments?.[0]?.name?.name ?? fn?.arguments?.[0]?.name;
 				if (!table || !fn || (fn.kind !== "closure" && fn.kind !== "arrowfunc") || typeof blueprint !== "string") return;
@@ -62,6 +62,15 @@ function tables(project: Project): Tables {
 }
 
 const baseName = (f: string) => f.split(/[\\/]/).pop()!;
+
+/** `'t'`, or `config('key', 't')`: the configured string, else the default. */
+function tableName(project: Project, arg: PhpNode | undefined): string | undefined {
+	if (arg?.kind === "string") return arg.value;
+	if (arg?.kind !== "call" || arg.what?.kind !== "name" || callName(arg) !== "config") return undefined;
+	const key = stringValue(arg.arguments?.[0]);
+	const configured = key !== undefined ? configValue(project, key)?.node : undefined;
+	return stringValue(configured) ?? stringValue(arg.arguments?.[1]);
+}
 
 function columnsOf(call: PhpNode): [string, PhpNode][] {
 	const name = call.what.offset?.name;

@@ -3,6 +3,14 @@ fields:
     fields:
       color:
         label: Colour
+      size:
+        options: [small, large]
+  status:
+    options:
+      - value: draft
+        title: Draft
+      - value: published
+        title: Published
   roles:
     rel:
       name: roles
@@ -12,6 +20,10 @@ fields:
       fields:
         qty:
           label: Qty
+        kind:
+          options:
+            - box: Box
+            - bag: Bag
   notes:
     input: textarea
   body:

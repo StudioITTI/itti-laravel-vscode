@@ -1,11 +1,13 @@
 # ITTI Laravel Template Support — Feature Specification
 
-Version 1.2 · 2026-11-23 · describes the PhpStorm plugin as of commit `3eaf289`, plus 1.1's changes: slots under a
-wrapper element (§4.8), table renames (§4.4), no bare `mdi-` (§5, §6.9); and 1.2's: frontend `t()` keys resolve in
-`lang/<locale>.json` (§4.5, §6.14, §8, §10)
+Version 1.3 · 2026-12-17 · describes the PhpStorm plugin as of commit `3eaf289`, plus 1.1's changes: slots under a
+wrapper element (§4.8), table renames (§4.4), no bare `mdi-` (§5, §6.9); 1.2's: frontend `t()` keys resolve in
+`lang/<locale>.json` (§4.5, §6.14, §8, §10); and 1.3's: list variants, list embeds' `columns`, `rel.create`,
+`$listVariant`, layout conditions and their option values, module gates, `config()` table names (§4.4, §5.1, §5.2,
+§6.15–6.18)
 
-Template baseline: `laravel-main` at `825c0bd1` (2026-11-21). Later template changes are not covered until this line
-moves.
+Template baseline: `laravel-main` at `958e40f0` and its `multi-tenant-modules` branch at `f76a4c36` (both
+2026-12-17). Later template changes are not covered until this line moves.
 
 This document specifies what the editor extension does, independently of any editor platform. It is written so the
 same features can be rebuilt for another editor (VS Code first). Section 11 maps the concepts onto VS Code APIs;
@@ -30,7 +32,7 @@ strings refer to. The extension makes them behave like code:
 
 | Term | Meaning |
 |---|---|
-| **Host string** | A string value in a source file that the extension treats as a reference: a YAML scalar, a PHP string literal, a JS/TS string literal, an HTML/Vue attribute value. |
+| **Host string** | A string value in a source file that the extension treats as a reference: a YAML scalar, a PHP string literal, a JS/TS string literal, an HTML/Vue attribute value. A YAML mapping key is one only where §5.1 says so (Y14). |
 | **Reference** | A range inside a host string plus a rule that computes its targets. A host string may carry several (one per segment). |
 | **Segment** | One part of a dotted value (`admin.common.created_by` has three). Each segment is its own reference with its own range. |
 | **Target** | A location a reference resolves to: a file, or a range in a file. A reference may resolve to several targets (e.g. one per locale). |
@@ -151,6 +153,10 @@ file in source order, so a rename applies to the columns declared before it. Eve
 is ignored: it undoes `up()` (a rename back, columns re-added) and would otherwise undo it here too. A table name used
 on both sides of a multi-tenant project merges its columns — accepted.
 
+The table name is a string literal, or `config('<key>', '<default>')`: the string `configValue(key)` (§4.1) finds, else
+the default (the tenant mirror of a package table is created as `config('world.migrations.countries.table_name',
+'countries')`).
+
 ### 4.5 Lang keys
 
 A key `g.k1.k2…` resolves, per locale directory, to the group file `g.php` and then to nested array entries `k1`, `k2`…
@@ -256,21 +262,36 @@ Rules are evaluated in the order given; the first that applies wins for that hos
 | Y1 | value of a key matching `^[a-z]+Key$` (`labelKey`, `titleKey`, `hintKey`, `textKey`, `htmlKey`…) | Lang key |
 | Y2 | value matching `^mdi-[a-z0-9-]+$` | Icon |
 | Y3 | value of key `html-preset` | Rich-text preset |
+| Y16 | in a schema file, value of key `module` other than `~`, unless that key is a field's own name (an entry directly under `fields:`) | Module (§6.18) |
 
 The following apply **only in schema files** (§3) and only when §4.2 finds a model. *Path* is the list of keys from the
-document root to the value, with `[]` for a sequence item. *In layout* means the path starts with `edit` or `create`,
-then `formLayout`, has ≥ 3 entries and does not contain `props`.
+document root to the value, with `[]` for a sequence item. *Layout path* means the path starts with `edit` or `create`,
+then `formLayout`, has ≥ 3 entries and does not contain `props`. *In layout* means a layout path that also contains
+no condition key (`when`, `whenAny`, `whenNot`, `whenEmpty`): the condition maps have rules of their own (Y14, Y15).
+A *list embed* is a layout mapping with a `list:` key; *inside an embed* means below one of that mapping's other keys.
+*A list* is `list` or `lists.<any>` (a list variant).
 
 | # | Condition | Kind |
 |---|---|---|
 | Y4 | in layout, not inside a repeater's `item`, last path entry `repeater` | Field path **+** repeater check (§6.13) |
-| Y5 | path is `list.columns.[]`, `list.columns.[].field`, `list.search.[]`, `list.totals.[].field`, `list.filters.<any>.[]`, `list.filters.<any>.[].field`; or in layout, not inside a repeater's `item` (whose names are relative to the item), last entry `[]` (bare item) or `field`, or `item` with a sibling `colspan:` key | Field path |
+| Y5 | path is *a list* followed by `columns.[]`, `columns.[].field`, `search.[]`, `totals.[].field`, `filters.<any>.[]` or `filters.<any>.[].field`; or in layout, not inside a repeater's `item` (whose names are relative to the item) nor inside an embed, last entry `[]` (bare item) or `field`, or `item` with a sibling `colspan:` key | Field path |
 | Y6 | in layout, last entry `slot` or `emptySlot`, or the value of any key inside a `cells:` mapping | Slot |
 | Y7 | in layout, last entry `list` | Resource |
 | Y8 | in layout, last entry `tabTitle` | Repeater item field, using the sibling `repeater:` value |
 | Y9 | path `order.field` or `order.scope.[]` | Field path |
 | Y10 | path `fields.<f>.rel.name` | Relation name |
 | Y11 | path `fields.<f>.rel.title_field`, `.value_field`, or an item of `.attributes`, `.search-attributes`, `.sort-attributes` | Field path on the **related** model (relation from the nearest enclosing `rel.name`) |
+| Y12 | in layout, inside an embed, path ends in `columns.[]` directly under the embed | Field path on the **embedded resource's** model (§6.4: the model of the controller its `itti_resource_route` names); nothing when that model is unknown |
+| Y13 | path `fields.<f>.rel.create` | Resource |
+| Y14 | the **key** of an entry of a mapping that is the value of a condition key, on a layout path | Condition field (§6.15) |
+| Y15 | on a layout path, the value of an entry of a `when` / `whenAny` / `whenNot` mapping, or an item of a sequence that is such a value | Option value (§6.16) of the field the entry's key names |
+
+The value of a condition key that is a plain scalar instead of a mapping (`when:` followed by a half-typed `ty` on the
+next line) is a key being typed: it is completed as Y14, with no diagnostics. A `whenEmpty` entry's value completes to
+`true` and `false`.
+
+Y5's layout clause skips embeds because what an embed names belongs to the child list: in `sort: {field: asc}`, `asc`
+is no field. An embed's `cells:` (Y6) and its conditions (Y14, Y15, about the host form) apply as anywhere else.
 
 ### 5.2 PHP (string literals)
 
@@ -290,11 +311,15 @@ then `formLayout`, has ≥ 3 entries and does not contain `props`.
 | P12 | value of key `html-preset` | Rich-text preset |
 | P13 | the returned string of a method named `view` | Blade view |
 | P14 | a field name in a registry `formLayout` (see below) | Registry field |
+| P15 | in a registry `formLayout`, the **key** of an array that is the value of a condition key (`when`, `whenAny`, `whenNot`, `whenEmpty`) | Registry field |
+| P16 | in a registry `formLayout`, the value of an entry of a `when` / `whenAny` / `whenNot` array, or an item of a list that is such a value | Option value (§6.16) of the entry field the key names |
+| P17 | the default value of a class property named `listVariant` | List variant (§6.17) |
 
 P5 checks the method name before resolving the call, so string arguments of unrelated calls cost nothing.
 
-**P14 registry layout.** Walk up the string's enclosing array keys: if one is `props`, or an `item` whose array also has
-a `repeater` key (its names are relative to the item), stop (no reference).
+**P14 registry layout.** Walk up the string's enclosing array keys: if one is `props`, a condition key (P15, P16 cover
+those), or an `item` whose array also has a `repeater` key (its names are relative to the item), stop (no reference).
+P15 and P16 stop at `props` and a repeater's `item` the same way.
 The first enclosing key `formLayout` identifies an entry (the array holding it); the entry must have a `fields` array.
 The string qualifies if it is a bare list item, the value of key `field` or `repeater`, or the value of key `item` in an array
 that also has a `colspan` key. It resolves against the
@@ -438,6 +463,40 @@ A translation key in JS / Vue (J2), resolved in the JSON index (§4.5), never in
   locales: no JSON file has it → **warning** `Unknown translation key '<key>'`; some lack it → **weak warning**
   `Translation '<key>' missing in: <locales>`. Both offer the quick fix of §10, writing into the JSON files.
 - Presentation: `<locale>: <text>`, location = the JSON file's path.
+
+### 6.15 Condition field
+
+A layout condition names fields relative to the layout (`when: {type: exchange_out}`); dotted keys reach into json.
+
+- Outside a repeater's `item`: a field path (§6.2, field mode) on the model.
+- Inside a repeater's `item` (the nearest enclosing one): the first segment is a repeater item field (§6.5) of that
+  repeater, with its warning; later segments resolve to nothing and report nothing.
+
+### 6.16 Option value
+
+The value a condition compares a field with. The field is the entry's key, resolved as in §6.15 to a ModelSchema
+entry (a json path through its nested `fields`; inside a repeater's `item`, through the item fields); in a registry
+(P16), the entry's `fields` array.
+
+- Targets: the option of that field's `options` whose value equals the text. An option is a string (itself), a
+  single-key mapping (its key) or a mapping with `value:`.
+- Completion: the field's option values, with their `title` (or `titleKey`) as type text.
+- No diagnostics: options may be filled in code, and a value is compared as a string.
+
+### 6.17 List variant
+
+`protected ?string $listVariant = '<name>'` in a CRUD controller (§4.9) picks `lists.<name>` from its model's
+`ListSchema.yaml`.
+
+- Target: the `<name>` key under `lists`. Completion: the keys under `lists`.
+- Diagnostic, only when the class's model is known: **warning** `No list variant '<name>' in <Model>'s ListSchema.yaml`.
+
+### 6.18 Module
+
+A module gate (`module: finance`, multi-tenant projects): a key of `configValue('modules.modules')` (§4.1).
+
+- Target: that key. Completion: the module keys.
+- Diagnostic, only when that array exists: **warning** `Unknown module '<value>' (config/modules.php)`.
 
 ---
 
@@ -607,3 +666,19 @@ Each line is a scenario the implementation must satisfy (all are covered by the 
 20. `t('admin.chrome.brand_new')` warns and offers `Add 'admin.chrome.brand_new' to en, bg`, which appends
     `"admin.chrome.brand_new": "Brand new"` to both JSON files.
 21. Renaming `cancel` in `t('admin.chrome.cancel')` to `abort` renames the key in both JSON files and every `t()` call.
+22. `lists: {page: {columns: [nope]}}` in `ListSchema.yaml` warns `Unknown field 'nope' on User`.
+23. `- list: users.logins` with `columns: [ip]` resolves `ip` on the logins controller's model, and does not warn on
+    the host model; `sort: {field: asc}` on that embed reports nothing.
+24. `rel: {name: roles, create: roles}` resolves `create` to the `roles` resource; `create: nope` warns
+    `Unknown resource 'nope' (no itti_resource_route)`.
+25. `protected ?string $listVariant = 'page';` resolves to `lists.page`; `'nope'` warns
+    `No list variant 'nope' in User's ListSchema.yaml`.
+26. `when: {status: [draft, published]}` reports nothing on the values; the key `status` resolves to the field, and
+    `when: {nope: x}` warns `Unknown field 'nope' on User`. Inside a repeater's `item`, `when: {qty: 1}` resolves to the
+    item field and `when: {nope: 1}` warns `Repeater 'lines' items have no field 'nope'`.
+27. Completing the value in `when: {status: }` offers `draft` and `published` from the field's `options`; Ctrl+click on
+    `draft` opens that option.
+28. In `config/cms-blocks.php`, `'when' => ['layout' => ['wide', 'narrow']]` resolves `layout` to the entry's field and
+    reports nothing on the values.
+29. `module: finance` resolves to `'finance'` in `config/modules.php`; `module: nope` warns
+    `Unknown module 'nope' (config/modules.php)`; a ModelSchema field named `module` is no module reference.

@@ -71,7 +71,7 @@ describe("find references", () => {
 
 	it("from a usage: what it points at", () => {
 		const p = project();
-		assert.deepStrictEqual(usageFiles(p, declAt(p, "app/Domains/Users/ListSchema.yaml", "full_name")!), ["app/Domains/Users/ListSchema.yaml: full_name"]);
+		assert.deepStrictEqual(usageFiles(p, declAt(p, "app/Domains/Users/ListSchema.yaml", "full_name")!), ["app/Domains/Users/ListSchema.yaml: full_name", "app/Domains/Users/ListSchema.yaml: full_name"]);
 	});
 });
 

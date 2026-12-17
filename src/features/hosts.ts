@@ -1,22 +1,23 @@
 import * as path from "node:path";
-import { isMap, isScalar, YAMLMap } from "yaml";
+import { isMap, isScalar, isSeq, Node, YAMLMap } from "yaml";
 import { ClassInfo } from "../support/classes";
 import { controllerOfResource, modelOf, pagesOfModel, schemaFilesOf } from "../support/domains";
 import { PathMode, walkPath } from "../support/fieldPath";
 import { iconIndex, iconTarget, isIconName } from "../support/icons";
 import { jsonLocales, jsonTarget, jsonVariants, resolveJson } from "../support/jsonLang";
 import { inJson, langTarget, langVariants, locales, resolveLang, Variant } from "../support/lang";
-import { fields, modelForSchemaFile, related, relation, schemaFields } from "../support/models";
+import { fields, modelForSchemaFile, related, relation, schemaFile, schemaFields } from "../support/models";
 import {
 	ancestors, callName, configValue, contentRange, Ctx, ctxOf, entries, entry, keysAround, nodeTarget, parentMap, parsePhp,
-	PhpNode, receiver, returnedArray, stringValue, walk,
+	PhpNode, receiver, resolveName, returnedArray, stringValue, walk,
 } from "../support/php";
 import { Project, Target } from "../support/project";
 import { mailPlaceholders, mailTemplates, permissionMap, permissionSet } from "../support/registries";
 import { findRoute, routeIndex } from "../support/routes";
 import { viewIndex } from "../support/views";
 import { reachable, slotIndex } from "../support/vue";
-import { getPair, keyTarget, keyText, parseYaml, yamlValues, YamlValue } from "../support/yaml";
+import { findClass } from "../support/classes";
+import { getPair, keyTarget, keyText, nodeRangeTarget, parseYaml, yamlFile, yamlKeys, yamlValues, YamlValue } from "../support/yaml";
 
 /** One reference: a range of the file (offsets) and what it points at. */
 export interface Ref {
@@ -50,7 +51,11 @@ const LANG_KEY = /^[a-z]+Key$/;
 const SCHEMA_FILES = new Set(["ModelSchema.yaml", "ListSchema.yaml", "EditSchema.yaml"]);
 const TRANSLATE_CALL = /(?<![\w$])(\$?t|\$?tc|\$?te|trans|trans_choice|__)\s*\(\s*(['"])([^'"\n]*)\2/g;
 const QUOTED_ICON = /(['"])(mdi-[a-zA-Z0-9-]*)\1/g;
-const FILTER_PATH = /^list\.filters\.[^.]+\.\[\](\.field)?$/;
+/** A field path in a list or a `lists.<name>` variant. */
+const LIST_FIELD = /^(list|lists\.[^.]+)\.(columns\.\[\](\.field)?|search\.\[\]|totals\.\[\]\.field|filters\.[^.]+\.\[\](\.field)?)$/;
+/** Layout conditions: their keys name fields, their values are what those fields are compared with. */
+const CONDITIONS = new Set(["when", "whenAny", "whenNot", "whenEmpty"]);
+const COMPARING = new Set(["when", "whenAny", "whenNot"]);
 const REL_SETTING = /^fields\.[^.]+\.rel\.(title_field|value_field|(attributes|search-attributes|sort-attributes)\.\[\])$/;
 const PARTIALS: Record<string, string> = { "cms-blocks.php": "public.blocks.", "cms-popups.php": "public.popups." };
 const PLACEHOLDER = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;
@@ -89,19 +94,37 @@ function yamlHosts(project: Project, file: string, text: string): Host[] {
 			out.push(presetHost(project, v.start, v.text));
 			continue;
 		}
+		// Y16: a module gate, unless `module` is a field's own name
+		if (schema && key === "module" && v.map && v.text !== "~" && v.path[v.path.length - 2] !== "fields") {
+			out.push(moduleHost(project, v.start, v.text));
+			continue;
+		}
 		if (!schema || !modelOf()) continue;
 		const joined = v.path.join(".");
 		const m = modelOf()!;
 		const inLayout = isInLayout(v.path);
+		const n = v.path.length;
+		const condition = conditionHost(project, m, v);
+		if (condition) {
+			out.push(condition);
+			continue;
+		}
 
 		if (isLayoutField(v) && key === "repeater") {
 			const host = fieldHost(project, m, v.start, v.text, "field");
 			out.push({ refs: host.refs, problems: () => [...host.problems(), ...repeaterProblems(project, m, v.start, v.text)] });
 		}
-		else if (["list.columns.[]", "list.columns.[].field", "list.search.[]", "list.totals.[].field"].includes(joined)
-			|| FILTER_PATH.test(joined) || isLayoutField(v)
-			|| joined === "order.field" || joined === "order.scope.[]") {
+		else if (LIST_FIELD.test(joined) || isLayoutField(v) || joined === "order.field" || joined === "order.scope.[]") {
 			out.push(fieldHost(project, m, v.start, v.text, "field"));
+		}
+		else if (inLayout && n >= 2 && key === "[]" && v.path[n - 2] === "columns" && getPair(v.maps[n - 2], "list")) {
+			// an embed's `columns`: fields of the child list
+			const resource = getPair(v.maps[n - 2], "list")?.value;
+			const child = isScalar(resource) ? resourceModel(project, String(resource.value)) : undefined;
+			if (child) out.push(fieldHost(project, child, v.start, v.text, "field"));
+		}
+		else if (n === 4 && v.path[0] === "fields" && v.path[2] === "rel" && v.path[3] === "create") {
+			out.push(resourceHost(project, v.start, v.text));
 		}
 		else if (inLayout && (key === "slot" || key === "emptySlot" || v.path[v.path.length - 2] === "cells")) {
 			out.push(slotHost(project, m, v.start, v.text));
@@ -123,20 +146,122 @@ function yamlHosts(project: Project, file: string, text: string): Host[] {
 			out.push(fieldHost(project, rel ? related(project, rel, m) : undefined, v.start, v.text, "field"));
 		}
 	}
+	if (schema && modelOf()) {
+		// Y14: the keys of a condition map name fields
+		for (const k of yamlKeys(doc, text)) {
+			if (!CONDITIONS.has(k.path[k.path.length - 1]) || !isLayoutPath(k.path)) continue;
+			const repeater = repeaterOf(k.path, k.maps);
+			if (repeater === undefined) {
+				out.push(fieldHost(project, modelOf()!, k.start, k.text, "field"));
+				continue;
+			}
+			const first = k.text.split(".")[0];
+			out.push(tabTitleHost(project, modelOf()!, repeater, k.start, first));
+		}
+	}
 	return out;
 }
 
-function isInLayout(p: string[]): boolean {
+function isLayoutPath(p: string[]): boolean {
 	return p.length >= 3 && (p[0] === "edit" || p[0] === "create") && p[1] === "formLayout" && !p.includes("props");
+}
+
+/** A layout path outside the condition maps, which have rules of their own. */
+function isInLayout(p: string[]): boolean {
+	return isLayoutPath(p) && !p.some(k => CONDITIONS.has(k));
+}
+
+/** The repeater whose `item` the path is in (the nearest), if any. */
+function repeaterOf(p: string[], maps: (YAMLMap | undefined)[]): string | undefined {
+	for (let i = p.length - 1; i >= 0; i--) {
+		const repeater = p[i] === "item" ? getPair(maps[i], "repeater")?.value : undefined;
+		if (repeater) return isScalar(repeater) ? String(repeater.value) : undefined;
+	}
+	return undefined;
+}
+
+/**
+ * A scalar inside a layout condition (Y14, Y15): a value compared with a field, a `whenEmpty` flag, or a condition
+ * key's own value while its first key is still being typed. Undefined when the value is none of these.
+ */
+function conditionHost(project: Project, model: ClassInfo, v: YamlValue): Host | undefined {
+	const p = v.path;
+	const n = p.length;
+	if (!isLayoutPath(p)) return undefined;
+	const repeater = () => repeaterOf(p, v.maps);
+	if (CONDITIONS.has(p[n - 1])) {
+		// a key being typed: field names, no warning
+		return single(v.start, v.text, () => [], () => {
+			const r = repeater();
+			if (r === undefined) return [...fields(project, model)].map(([label, sources]) => ({ label, kind: "field", detail: [...new Set(sources.map(s => s.kind))].join(", ") }));
+			return [...repeaterItemFields(project, model, r)?.items ?? []].map(pair => ({ label: keyText(pair), kind: "field", detail: "item field" } as Variant));
+		});
+	}
+	if (p[n - 2] === "whenEmpty") {
+		return single(v.start, v.text, () => [], () => [{ label: "true", kind: "value" }, { label: "false", kind: "value" }]);
+	}
+	if (COMPARING.has(p[n - 2])) return optionHost(project, model, repeater(), p[n - 1], v.start, v.text);
+	if (n >= 4 && p[n - 1] === "[]" && COMPARING.has(p[n - 3])) return optionHost(project, model, repeater(), p[n - 2], v.start, v.text);
+	return p.some(k => CONDITIONS.has(k)) ? NONE : undefined;
+}
+
+/** The model of the controller an `itti_resource_route()` name registers. */
+function resourceModel(project: Project, name: string): ClassInfo | undefined {
+	const resource = routeIndex(project).resources.get(name);
+	const controller = resource && controllerOfResource(project, resource);
+	return controller && modelOf(project, controller);
+}
+
+function repeaterItemFields(project: Project, model: ClassInfo, repeater: string): YAMLMap | undefined {
+	const field = getPair(schemaFields(project, model), repeater)?.value;
+	const map = getPair(getPair(field, "array-item")?.value, "fields")?.value;
+	return isMap(map) ? map : undefined;
+}
+
+interface OptionItem { value: string; target: Target; title?: string }
+
+/** §6.16: one of the compared field's `options`; no diagnostics. */
+function optionHost(project: Project, model: ClassInfo, repeater: string | undefined, field: string, start: number, value: string): Host {
+	const options = (): OptionItem[] => {
+		let map: YAMLMap | undefined = repeater === undefined ? schemaFields(project, model) : repeaterItemFields(project, model, repeater);
+		let declared: unknown;
+		for (const segment of field.split(".")) {
+			declared = getPair(map, segment)?.value;
+			if (!isMap(declared)) return [];
+			const nested = getPair(declared, "fields")?.value;
+			map = isMap(nested) ? nested : undefined;
+		}
+		return yamlOptions(schemaFile(model), declared);
+	};
+	return single(start, value,
+		() => options().filter(o => o.value === value).map(o => o.target),
+		() => options().map(o => ({ label: o.value, kind: "value", detail: o.title })));
+}
+
+/** `options:` items: a string, a single-key mapping (its key), or a mapping with `value:`. */
+function yamlOptions(file: string, field: unknown): OptionItem[] {
+	const options = getPair(field, "options")?.value;
+	if (!isSeq(options)) return [];
+	const scalarText = (x: unknown) => isScalar(x) ? String(x.value) : undefined;
+	return options.items.flatMap((item): OptionItem[] => {
+		if (isScalar(item)) return [{ value: String(item.value), target: nodeRangeTarget(file, item) }];
+		if (!isMap(item)) return [];
+		const explicit = getPair(item, "value");
+		if (explicit && isScalar(explicit.value)) {
+			const title = scalarText(getPair(item, "title")?.value) ?? scalarText(getPair(item, "titleKey")?.value);
+			return [{ value: String(explicit.value.value), target: nodeRangeTarget(file, explicit.value as Node), title }];
+		}
+		return item.items.length === 1 ? [{ value: keyText(item.items[0]), target: keyTarget(file, item.items[0]), title: scalarText(item.items[0].value) }] : [];
+	});
 }
 
 /**
  * A bare formLayout item, a colspan's `item:`, or a `field:` / `repeater:` value — not inside a repeater's
- * `item` (named relative to the item).
+ * `item` (named relative to the item) nor a list embed (what it names belongs to the child list).
  */
 function isLayoutField(v: YamlValue): boolean {
 	const p = v.path;
-	if (!isInLayout(p) || p.some((k, i) => k === "item" && getPair(v.maps[i], "repeater"))) return false;
+	if (!isInLayout(p) || p.some((k, i) => (k === "item" && getPair(v.maps[i], "repeater")) || (k !== "list" && getPair(v.maps[i], "list")))) return false;
 	const last = p[p.length - 1];
 	return last === "[]" || last === "field" || last === "repeater" || (last === "item" && !!getPair(v.map, "colspan"));
 }
@@ -179,7 +304,89 @@ function phpHost(project: Project, file: string, text: string, ast: PhpNode, ctx
 	if (parents.get(n)?.kind === "return" && ancestors(n, parents).find(a => a.kind === "method" || a.kind === "function" || a.kind === "closure")?.name?.name === "view") {
 		return viewHost(project, start, value);
 	}
-	return registryFieldHost(file, parents, n, start, value, key);
+	return listVariantHost(project, ctx, parents, n, start, value)
+		?? registryConditionHost(file, parents, n, start, value)
+		?? registryFieldHost(file, parents, n, start, value, key);
+}
+
+/** P17: `protected ?string $listVariant = 'page';` — a key under `lists` in the model's ListSchema.yaml (§6.17). */
+function listVariantHost(project: Project, ctx: Ctx, parents: Map<PhpNode, PhpNode>, n: PhpNode, start: number, value: string): Host | undefined {
+	const property = parents.get(n);
+	if (property?.kind !== "property" || property.value !== n || property.name?.name !== "listVariant") return undefined;
+	const cls = ancestors(n, parents).find(a => a.kind === "class");
+	const name = cls?.name?.name;
+	const controller = name ? findClass(project, resolveName(name, ctx)) : undefined;
+	const model = controller && modelOf(project, controller);
+	const lists = () => {
+		if (!model) return undefined;
+		const file = schemaFile(model, "ListSchema.yaml");
+		const map = getPair(yamlFile(project, file)?.contents, "lists")?.value;
+		return isMap(map) ? { file, map } : undefined;
+	};
+	return single(start, value,
+		() => {
+			const l = lists();
+			const pair = l && getPair(l.map, value);
+			return l && pair ? [keyTarget(l.file, pair)] : [];
+		},
+		() => lists()?.map.items.map(pair => ({ label: keyText(pair), kind: "reference", detail: "list variant" } as Variant)) ?? [],
+		model ? `No list variant '${value}' in ${model.name}'s ListSchema.yaml` : undefined);
+}
+
+/** P15, P16: in a registry `formLayout`, a condition's key names one of the entry's fields, its value one of its options. */
+function registryConditionHost(file: string, parents: Map<PhpNode, PhpNode>, n: PhpNode, start: number, value: string): Host | undefined {
+	const keyed = ancestors(n, parents).filter(a => a.kind === "entry" && a.key);
+	const at = keyed.findIndex(e => CONDITIONS.has(stringValue(e.key) ?? ""));
+	if (at < 1) return undefined;
+	const condition = keyed[at];
+	// the entry of the condition's array that holds the string
+	const fieldEntry = keyed[at - 1];
+	if (parents.get(fieldEntry) !== condition.value) return undefined;
+	const registry = registryEntryOf(keyed.slice(at), parents);
+	const fieldsArray = registry && entry(registry, "fields")?.value;
+	if (fieldsArray?.kind !== "array") return NONE;
+	if (fieldEntry.key === n) return keyHost(file, fieldsArray, start, value, "No field '%s' in this entry's fields");
+	if (at !== 1 || stringValue(condition.key) === "whenEmpty") return NONE;
+	const v = fieldEntry.value;
+	const item = parents.get(n);
+	if (v !== n && !(v?.kind === "array" && item?.kind === "entry" && !item.key && parents.get(item) === v)) return NONE;
+	const field = stringValue(fieldEntry.key);
+	const options = (): OptionItem[] => {
+		const declared = field === undefined ? undefined : entry(fieldsArray, field)?.value;
+		const list = declared?.kind === "array" ? entry(declared, "options")?.value : undefined;
+		return list?.kind === "array" ? phpOptions(file, list) : [];
+	};
+	return single(start, value,
+		() => options().filter(o => o.value === value).map(o => o.target),
+		() => options().map(o => ({ label: o.value, kind: "value", detail: o.title })));
+}
+
+/** The registry entry whose `formLayout` holds these entries (innermost first); undefined under `props` or a repeater's `item`. */
+function registryEntryOf(keyed: PhpNode[], parents: Map<PhpNode, PhpNode>): PhpNode | undefined {
+	for (const e of keyed) {
+		const k = stringValue(e.key);
+		const array = parents.get(e);
+		if (k === "props" || (k === "item" && array?.kind === "array" && entry(array, "repeater"))) return undefined;
+		if (k === "formLayout") return array?.kind === "array" ? array : undefined;
+	}
+	return undefined;
+}
+
+/** A registry field's `options`: strings, `'value' => 'Title'`, `['value' => …]` or a single-entry array. */
+function phpOptions(file: string, list: PhpNode): OptionItem[] {
+	return (list.items ?? []).flatMap((item: PhpNode): OptionItem[] => {
+		if (item?.kind !== "entry") return [];
+		if (item.key?.kind === "string") return [{ value: item.key.value, target: nodeTarget(file, item.key), title: stringValue(item.value) }];
+		const v = item.value;
+		if (v?.kind === "string") return [{ value: v.value, target: nodeTarget(file, v) }];
+		if (v?.kind !== "array") return [];
+		const explicit = entry(v, "value");
+		if (explicit?.value?.kind === "string") {
+			return [{ value: explicit.value.value, target: nodeTarget(file, explicit.value), title: stringValue(entry(v, "title")?.value) ?? stringValue(entry(v, "titleKey")?.value) }];
+		}
+		const only = entries(v);
+		return only.length === 1 && (v.items?.length ?? 0) === 1 ? [{ value: only[0].key, target: nodeTarget(file, only[0].keyNode), title: stringValue(only[0].value) }] : [];
+	});
 }
 
 /** P14: a field name in a registry entry's `formLayout`, against the same entry's `fields`. */
@@ -193,8 +400,8 @@ function registryFieldHost(file: string, parents: Map<PhpNode, PhpNode>, n: PhpN
 	for (const a of ancestors(n, parents)) {
 		if (a.kind !== "entry") continue;
 		const k = stringValue(a.key);
-		// a repeater's `item` names fields relative to the item
-		if (k === "props" || (k === "item" && hasSibling(a, "repeater"))) return undefined;
+		// a repeater's `item` names fields relative to the item; conditions are registryConditionHost()'s
+		if (k === "props" || CONDITIONS.has(k ?? "") || (k === "item" && hasSibling(a, "repeater"))) return undefined;
 		if (k === "formLayout") {
 			layout = a;
 			break;
@@ -616,6 +823,22 @@ function presetHost(project: Project, start: number, value: string): Host {
 		},
 		() => presets() ? entries(presets()!.array).map(e => ({ label: e.key, kind: "reference", detail: "preset" })) : [],
 		`Unknown rich-text preset '${value}' (config/rich-text.php)`);
+}
+
+/** §6.18: a key of `config('modules.modules')`. */
+function moduleHost(project: Project, start: number, value: string): Host {
+	const modules = () => {
+		const found = configValue(project, "modules.modules");
+		return found?.node.kind === "array" ? { file: found.file.file, array: found.node } : undefined;
+	};
+	return single(start, value,
+		() => {
+			const m = modules();
+			const e = m && entry(m.array, value);
+			return m && e ? [nodeTarget(m.file, e.keyNode)] : [];
+		},
+		() => modules() ? entries(modules()!.array).map(e => ({ label: e.key, kind: "reference", detail: "module" })) : [],
+		modules() ? `Unknown module '${value}' (config/modules.php)` : undefined);
 }
 
 /** §6.9 */

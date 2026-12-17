@@ -4,3 +4,7 @@ list:
     - rel:creator.name
     - full_name
     - attrs.color
+lists:
+  page:
+    columns:
+      - full_name
