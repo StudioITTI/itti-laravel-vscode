@@ -4,6 +4,9 @@ Version 1.2 · 2026-11-23 · describes the PhpStorm plugin as of commit `3eaf289
 wrapper element (§4.8), table renames (§4.4), no bare `mdi-` (§5, §6.9); and 1.2's: frontend `t()` keys resolve in
 `lang/<locale>.json` (§4.5, §6.14, §8, §10)
 
+Template baseline: `laravel-main` at `825c0bd1` (2026-11-21). Later template changes are not covered until this line
+moves.
+
 This document specifies what the editor extension does, independently of any editor platform. It is written so the
 same features can be rebuilt for another editor (VS Code first). Section 11 maps the concepts onto VS Code APIs;
 everything before it is platform-neutral and normative.
