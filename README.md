@@ -15,9 +15,12 @@ JS/Vue in `lang/<locale>.json`, the only file the SPA reads)
 
 **Schema YAML** (Model/List/EditSchema)
 - Field names and `rel:` paths: Ctrl+click each segment to the relation, column, schema field or accessor; completion;
-  unknown-field warnings
+  unknown-field warnings; in `list`, its `lists.<name>` variants and a list embed's `columns` (the child's fields)
+- Layout conditions (`when`, `whenAny`, `whenNot`, `whenEmpty`): keys are fields, values complete from the field's
+  `options`
 - `slot:` / `cells:` → the `<template #x>` in the page or a component it imports
-- `list:` → route line, controller, schemas
+- `list:` and `rel.create` → route line, controller, schemas
+- `module:` → `config/modules.php` (multi-tenant projects)
 - `tabTitle` → repeater item field
 - `repeater:` without `array-item` → warning
 
@@ -25,7 +28,8 @@ JS/Vue in `lang/<locale>.json`, the only file the SPA reads)
 - `navigation.php` `route` / `active` → route declaration (prefixed and loop-built names included)
 - Views, block partials, `view()` returns → Blade file
 - `html-preset` → `rich-text.php`
-- Block / popup `formLayout` → the entry's `fields`
+- Block / popup `formLayout` → the entry's `fields`, conditions included
+- `$listVariant` in a controller → its `lists.<name>` in ListSchema.yaml
 - Mail template codes and placeholders → `mail-templates.php`, with checks
 - `#[Restricted]` → permission map and translations, with checks (per-scope maps too)
 
