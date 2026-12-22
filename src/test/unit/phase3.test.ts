@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { hostsIn } from "../../features/hosts";
 import { addJsonTranslationEdits, addTranslationEdits } from "../../features/translations";
 import { completionAt } from "../../features/lookup";
-import { declarationAt, Decl, Edit, findUsages, renameEdits } from "../../features/usages";
+import { declarationAt, Decl, Edit, findUsages, otherLocales, renameEdits } from "../../features/usages";
 import { DiskFiles, Project } from "../../support/project";
 
 const ROOT = path.resolve(__dirname, "../../../test-fixtures/laravel");
@@ -34,6 +34,31 @@ function applied(p: Project, edits: Edit[]): Map<string, string> {
 	}
 	return out;
 }
+
+describe("go to the other locales", () => {
+	function others(p: Project, file: string, marker: string): string[] | undefined {
+		const full = path.join(ROOT, file);
+		const text = p.files.read(full)!;
+		return otherLocales(p, full, text, text.indexOf(marker) + 2)?.targets
+			.map(t => `${p.rel(t.file)}: ${p.files.read(t.file)!.slice(t.start, t.end)}`);
+	}
+
+	it("from a lang key, a leaf or a branch, both ways", () => {
+		const p = project();
+		assert.deepStrictEqual(others(p, "resources/lang/en/admin.php", "'created_by'"), ["resources/lang/bg/admin.php: 'created_by'"]);
+		assert.deepStrictEqual(others(p, "resources/lang/bg/admin.php", "'created_by'"), ["resources/lang/en/admin.php: 'created_by'"]);
+		assert.deepStrictEqual(others(p, "resources/lang/en/admin.php", "'common'"), ["resources/lang/bg/admin.php: 'common'"]);
+		assert.deepStrictEqual(others(p, "resources/lang/en/admin.php", "'only_en'"), []);
+	});
+
+	it("from a frontend key; not from a value or another file", () => {
+		const p = project();
+		assert.deepStrictEqual(others(p, "lang/en.json", '"admin.chrome.cancel"'), ['lang/bg.json: "admin.chrome.cancel"']);
+		assert.deepStrictEqual(others(p, "lang/en.json", '"admin.chrome.only_en"'), []);
+		assert.strictEqual(others(p, "lang/en.json", '"Cancel"'), undefined);
+		assert.strictEqual(others(p, "database/permissions.php", "'admin'"), undefined);
+	});
+});
 
 describe("find references", () => {
 	it("from a relation method, to the rel: paths using it", () => {

@@ -1,10 +1,10 @@
 # ITTI Laravel Template Support — Feature Specification
 
-Version 1.3 · 2026-12-17 · describes the PhpStorm plugin as of commit `3eaf289`, plus 1.1's changes: slots under a
+Version 1.4 · 2026-12-22 · describes the PhpStorm plugin as of commit `3eaf289`, plus 1.1's changes: slots under a
 wrapper element (§4.8), table renames (§4.4), no bare `mdi-` (§5, §6.9); 1.2's: frontend `t()` keys resolve in
-`lang/<locale>.json` (§4.5, §6.14, §8, §10); and 1.3's: list variants, list embeds' `columns`, `rel.create`,
+`lang/<locale>.json` (§4.5, §6.14, §8, §10); 1.3's: list variants, list embeds' `columns`, `rel.create`,
 `$listVariant`, layout conditions and their option values, module gates, `config()` table names (§4.4, §5.1, §5.2,
-§6.15–6.18)
+§6.15–6.18); and 1.4's: go to definition between a key's locales (§8.1)
 
 Template baseline: `laravel-main` at `958e40f0` and its `multi-tenant-modules` branch at `f76a4c36` (both
 2026-12-17). Later template changes are not covered until this line moves.
@@ -530,6 +530,9 @@ and "rename" can be started from it; that self-reference is never reported as a 
 One JSON string is a declaration too: a **key** in a JSON lang file (`(resources/)?lang/<locale>.json`) — a frontend
 key (§6.14), renamable in every locale at once. Its words (§8.2) are its last `.` segment.
 
+**Between locales.** Go to definition on a lang key (a leaf or a branch) or a frontend key in its lang file offers the
+same key in every **other** locale, presented as in §9. When no other locale has it, the editor's default applies.
+
 ### 8.2 What find-references covers
 
 For each element below, search the project for the given **words** (identifier-like tokens) in YAML/JS/TS/Vue files
@@ -682,3 +685,6 @@ Each line is a scenario the implementation must satisfy (all are covered by the 
     reports nothing on the values.
 29. `module: finance` resolves to `'finance'` in `config/modules.php`; `module: nope` warns
     `Unknown module 'nope' (config/modules.php)`; a ModelSchema field named `module` is no module reference.
+30. Go to definition on `'created_by'` in `resources/lang/en/admin.php` opens it in `resources/lang/bg/admin.php`, and
+    the reverse; on `"admin.chrome.cancel"` in `lang/en.json` it opens the entry in `lang/bg.json`. With a third locale
+    both others are offered.

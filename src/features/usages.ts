@@ -56,6 +56,14 @@ export function declarationAt(project: Project, file: string, text: string, offs
 	return own ?? usageDeclaration(project, file, text, offset);
 }
 
+/** On a key in a lang file: its whole range, and the same key in every other locale (SPEC §8.1). */
+export function otherLocales(project: Project, file: string, text: string, offset: number): { start: number; end: number; targets: Target[] } | undefined {
+	if (!LANG_FILE.test(project.rel(file)) && !isJsonLangFile(project, file)) return undefined;
+	const targets = declarationAt(project, file, text, offset)?.targets ?? [];
+	const self = targets.find(t => norm(t.file) === norm(file) && offset >= t.start && offset <= t.end);
+	return self && { start: self.start, end: self.end, targets: targets.filter(t => t !== self) };
+}
+
 /** A key of a JSON lang file: a frontend key, in every locale; renamed by its last segment (SPEC §8.1, §8.3). */
 function jsonDeclaration(project: Project, file: string, text: string, offset: number): Decl | undefined {
 	const entry = parseJsonObject(text).entries.find(e => offset >= e.start && offset <= e.end);

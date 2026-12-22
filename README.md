@@ -9,6 +9,7 @@ plugin in `../itti-laravel-intellij`; what it must do is specified in `docs/SPEC
 **Translation keys** (YAML `*Key` and PHP `'…Key' =>` in `resources/lang/<locale>/*.php`; `t()` / `$t()` / `__()` in
 JS/Vue in `lang/<locale>.json`, the only file the SPA reads)
 - Ctrl+click any segment → that key in every locale
+- Ctrl+click a key in a lang file → the same key in the other locales
 - Completion level by level
 - Warnings: unknown key, missing in a locale
 - Quick fix: add the key to the missing locales (the PHP or the JSON files)

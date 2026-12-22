@@ -2,6 +2,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { Host, hostsIn } from "../features/hosts";
 import { completionAt, refAt } from "../features/lookup";
+import { otherLocales } from "../features/usages";
 import { VariantKind } from "../support/lang";
 import { DiskFiles, findRoot, norm, Project, Target } from "../support/project";
 
@@ -71,10 +72,14 @@ export class Definitions implements vscode.DefinitionProvider {
 	constructor(private projects: Projects) {}
 
 	provideDefinition(document: vscode.TextDocument, position: vscode.Position): vscode.LocationLink[] | undefined {
-		const ref = refAt(this.projects.hosts(document), document.offsetAt(position));
-		if (!ref) return undefined;
-		const origin = new vscode.Range(document.positionAt(ref.start), document.positionAt(ref.end));
-		return ref.targets().flatMap(t => {
+		const project = this.projects.of(document);
+		if (!project) return undefined;
+		const offset = document.offsetAt(position);
+		const ref = refAt(this.projects.hosts(document), offset);
+		const found = ref ? { start: ref.start, end: ref.end, targets: ref.targets() } : otherLocales(project, document.fileName, document.getText(), offset);
+		if (!found) return undefined;
+		const origin = new vscode.Range(document.positionAt(found.start), document.positionAt(found.end));
+		return found.targets.flatMap(t => {
 			const loc = this.projects.location(t);
 			return loc ? [{ originSelectionRange: origin, targetUri: loc.uri, targetRange: loc.range, targetSelectionRange: loc.range }] : [];
 		});

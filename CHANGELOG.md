@@ -1,5 +1,11 @@
 # itti-laravel-vscode Changelog
 
+## [Unreleased]
+
+### Added
+
+- Ctrl+click on a key in a lang file (PHP or JSON) goes to the same key in the other locales
+
 ## [0.1.0] - 2026-12-17
 
 Implements SPEC 1.3 — checked against laravel-main `958e40f0` and multi-tenant-modules `f76a4c36`.
