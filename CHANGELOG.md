@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
 ### Added
 
 - Ctrl+click on a key in a lang file (PHP or JSON) goes to the same key in the other locales

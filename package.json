@@ -2,7 +2,7 @@
 	"name": "itti-laravel-vscode",
 	"displayName": "ITTI Laravel Template Support",
 	"description": "Navigation, completion and checks for projects built on the StudioITTI Laravel template.",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"publisher": "studioitti",
 	"private": true,
 	"license": "UNLICENSED",
