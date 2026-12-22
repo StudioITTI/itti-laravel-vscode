@@ -47,6 +47,15 @@ JS/Vue in `lang/<locale>.json`, the only file the SPA reads)
 - *ITTI: Rename Method and Schema References* (right-click in PHP) → PHP rename plus the YAML `rel:` paths and
   accessor names (see below)
 
+## Installation
+
+The extension is not on the VS Code Marketplace. Download the `.vsix` from the
+[latest release](https://github.com/StudioITTI/itti-laravel-vscode/releases/latest) and install it with
+*Extensions → ⋯ → Install from VSIX…*.
+
+From then on it updates itself: in a Laravel project it checks for a new release at startup and daily, and offers to
+install it. *ITTI: Check for Updates* checks right away.
+
 ## Develop
 
 ```shell
@@ -61,6 +70,13 @@ Press F5 in VS Code to start an Extension Development Host on the fixture projec
 "Run Extension (laravel-main)" to open the real one.
 
 Install a build with *Extensions → ⋯ → Install from VSIX…*.
+
+## Releasing
+
+1. Raise the version (`npm version <version> --no-git-tag-version`) and move the notes under `## [Unreleased]` in
+   `CHANGELOG.md` to its heading.
+2. Push to `main`, then publish a GitHub release whose tag is exactly that version, e.g. `0.2.0`.
+3. The Release workflow runs the unit tests and attaches the `.vsix` and `latest.json`, which installed copies read.
 
 ## Renaming PHP methods
 

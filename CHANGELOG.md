@@ -5,6 +5,7 @@
 ### Added
 
 - Ctrl+click on a key in a lang file (PHP or JSON) goes to the same key in the other locales
+- The extension offers new GitHub releases as updates; *ITTI: Check for Updates* checks right away
 
 ## [0.1.0] - 2026-12-17
 

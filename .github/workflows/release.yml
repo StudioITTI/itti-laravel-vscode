@@ -1,0 +1,52 @@
+# The extension is not on the VS Code Marketplace: publishing a release attaches the .vsix and latest.json to it, and the
+# installed extension reads the latest release's latest.json to offer updates (src/vscode/updates.ts).
+
+name: Release
+on:
+  release:
+    types: [ prereleased, released ]
+
+jobs:
+  release:
+    name: Release Extension
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Fetch Sources
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Check Version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "::error::Tag $TAG does not match version $VERSION in package.json"
+            exit 1
+          fi
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Tests
+        run: npm run test:unit
+
+      - name: Build Extension
+        run: npm run vsix
+
+      # latest.json goes last, so it never points at a .vsix that is not there yet
+      - name: Upload Release Assets
+        run: |
+          VSIX="itti-laravel-vscode-$TAG.vsix"
+          echo "{\"version\": \"$TAG\", \"vsix\": \"https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$VSIX\"}" > latest.json
+          gh release upload "$TAG" "$VSIX" --clobber
+          gh release upload "$TAG" latest.json --clobber

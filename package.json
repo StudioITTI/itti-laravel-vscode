@@ -24,6 +24,11 @@
 				"command": "itti.renameMethod",
 				"title": "Rename Method and Schema References",
 				"category": "ITTI"
+			},
+			{
+				"command": "itti.checkForUpdates",
+				"title": "Check for Updates",
+				"category": "ITTI"
 			}
 		],
 		"menus": {

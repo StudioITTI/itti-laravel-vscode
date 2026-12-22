@@ -4,6 +4,7 @@ import { findRoot } from "./support/project";
 import { IconPreviews, iconPreview, Lenses } from "./vscode/extras";
 import { Completions, Definitions, Diagnostics, Projects, SELECTOR } from "./vscode/providers";
 import { References, renameMethodCommand, Renames, TranslationFixes } from "./vscode/refactor";
+import { Updates } from "./vscode/updates";
 
 export function activate(context: vscode.ExtensionContext) {
 	const log = vscode.window.createOutputChannel("ITTI Laravel", { log: true });
@@ -11,6 +12,7 @@ export function activate(context: vscode.ExtensionContext) {
 	const diagnostics = new Diagnostics(projects);
 	const lenses = new Lenses(projects);
 	const icons = new IconPreviews(projects, context.globalStorageUri);
+	const updates = new Updates(context, log);
 
 	const timers = new Map<vscode.TextEditor, NodeJS.Timeout>();
 	const decorate = (editor: vscode.TextEditor | undefined, delay = 300) => {
@@ -44,6 +46,7 @@ export function activate(context: vscode.ExtensionContext) {
 		log,
 		diagnostics,
 		icons,
+		updates,
 		watcher,
 		watcher.onDidCreate(onDisk),
 		watcher.onDidDelete(onDisk),
@@ -55,6 +58,7 @@ export function activate(context: vscode.ExtensionContext) {
 		vscode.languages.registerRenameProvider(SELECTOR, new Renames(projects)),
 		vscode.languages.registerCodeActionsProvider(SELECTOR, new TranslationFixes(projects), { providedCodeActionKinds: TranslationFixes.kinds }),
 		vscode.commands.registerCommand("itti.renameMethod", () => renameMethodCommand(projects)),
+		vscode.commands.registerCommand("itti.checkForUpdates", () => updates.check(true)),
 		vscode.workspace.onDidOpenTextDocument(d => diagnostics.schedule(d, 0)),
 		vscode.workspace.onDidChangeTextDocument(e => {
 			if (e.document.uri.scheme !== "file") return;
@@ -72,6 +76,7 @@ export function activate(context: vscode.ExtensionContext) {
 	);
 	vscode.workspace.textDocuments.forEach(d => diagnostics.schedule(d, 0));
 	vscode.window.visibleTextEditors.forEach(e => decorate(e, 0));
+	updates.start();
 
 	return { roots };
 }

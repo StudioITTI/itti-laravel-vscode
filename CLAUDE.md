@@ -33,7 +33,8 @@ npm run vsix          # package
   `usages.ts` finds declarations (SPEC §8.1), their usages by word search, and rename edits; `translations.ts` the
   add-translation edits (§10). Edits are plain `{file, start, end, text}`.
 - `src/vscode/` — the thin VS Code adapters: definition, completion, diagnostics (`providers.ts`), code lenses and
-  gutter icons (`extras.ts`), references, rename, the quick fix and the `itti.renameMethod` command (`refactor.ts`).
+  gutter icons (`extras.ts`), references, rename, the quick fix and the `itti.renameMethod` command (`refactor.ts`),
+  self-update from GitHub releases (`updates.ts`).
   PHP method renames belong to the PHP extension; the command merges its edit with ours (SPEC §11).
 - Keep `vscode` imports out of `support/` and `features/` so they stay unit-testable.
 - Everything derived from files is memoised per `Project` and dropped by `invalidate()` (any PHP, JSON or
